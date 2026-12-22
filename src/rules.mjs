@@ -51,6 +51,9 @@ export const EV_BILL = { priceCap: 75000, discounted: 0.15 };
 // count for super. The rate has been 12% since 1 July 2025.
 export const SUPER_RATE = 0.12;
 
+// ATO, "Maximum contributions base", 2026–27: an employer owes no super on earnings above this.
+export const SUPER_BASE = 270830;
+
 // Services Australia, "Your income can affect Child Care Subsidy": 1 point for every $5,000.
 export const CCS_STEP = 5000;
 
@@ -79,6 +82,7 @@ export const DEFAULTS = {
   loanRate: 7.59, // Finder: average fixed car loan rate, December 2026
   help: false,
   hospitalCover: true,
+  rego: 900, // registration and CTP, the same for every kind of car
   superOnReduced: false,
   gstPassedOn: true,
 };
@@ -93,9 +97,9 @@ const centsPerKm = (litres) => Math.round((FUEL.price * litres) / 10) / 10;
 // insurance: CHOICE, January 2026, average for a new car.
 // service: RAC's 2026 servicing figures plus a set of tyres over about four years.
 export const RUNNING = {
-  ev: { energy: 5.47, rego: 900, insurance: 2440, service: 700 },
-  hybrid: { energy: centsPerKm(FUEL.hybrid), rego: 900, insurance: 2005, service: 800 },
-  petrol: { energy: centsPerKm(FUEL.petrol), rego: 900, insurance: 1865, service: 800 },
+  ev: { energy: 5.47, insurance: 2440, service: 700 },
+  hybrid: { energy: centsPerKm(FUEL.hybrid), insurance: 2005, service: 800 },
+  petrol: { energy: centsPerKm(FUEL.petrol), insurance: 1865, service: 800 },
 };
 
 // Links shown on the page, in order.

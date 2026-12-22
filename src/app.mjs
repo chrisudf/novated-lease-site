@@ -1,7 +1,7 @@
 // The calculator in the browser: reads the form, works out the result, redraws it.
 import { compute, withDefaults } from './calc.mjs';
 import { RUNNING } from './rules.mjs';
-import { results } from './view.mjs';
+import { readNumber, results } from './view.mjs';
 
 const KEY = 'novated-lease-inputs';
 const $ = (id) => document.getElementById(id);
@@ -23,12 +23,13 @@ function fillForm(typing) {
   const i = withDefaults(changed);
   for (const el of form.elements) {
     const name = el.dataset?.for ?? el.name;
-    if (el === typing || !(name in i)) continue;
+    if (!(name in i)) continue;
+    if (el.type === 'range') el.style.setProperty('--at', `${Math.min(100, Math.max(0, ((i[name] - el.min) / (el.max - el.min)) * 100))}%`);
+    if (el === typing) continue;
     if (el.type === 'radio') el.checked = el.value === String(i[name]);
     else if (el.type === 'checkbox') el.checked = i[name];
     else if (el.type === 'text') { el.value = show(i[name]); flag(el, false); }
     else el.value = i[name];
-    if (el.type === 'range') el.style.setProperty('--at', `${Math.min(100, Math.max(0, ((i[name] - el.min) / (el.max - el.min)) * 100))}%`);
   }
   $('energy-hint').textContent = t.energyHint[i.carType];
   $('signing-row').hidden = i.carType !== 'ev';
@@ -52,9 +53,8 @@ function draw() {
 form.addEventListener('input', ({ target: el }) => {
   const name = el.dataset.for ?? el.name;
   if (el.type === 'text') {
-    const text = el.value.replace(/[,$%\s]/g, '');
-    const n = Number(text);
-    const wrong = text === '' || Number.isNaN(n) || n < Number(el.dataset.min) || n > Number(el.dataset.max);
+    const n = readNumber(el.value);
+    const wrong = Number.isNaN(n) || n < Number(el.dataset.min) || n > Number(el.dataset.max);
     flag(el, wrong);
     if (wrong) return;
     changed[name] = n;

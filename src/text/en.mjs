@@ -113,7 +113,7 @@ export default {
     cashBehind: { label: 'Compared with paying cash, it costs you', unit: 'a year more' },
     mini: { drop: 'Pay drops by {amount} {per}', ahead: 'Saves {amount} a year vs a car loan', behind: 'Costs {amount} a year more than a car loan' },
     notices: {
-      unaffordable: 'This car costs more than the whole salary. Try a cheaper car, a longer lease or a higher salary.',
+      unaffordable: 'This car would take all of your pay. Try a cheaper car, a longer lease or a higher salary.',
       heavy: 'This car takes {pct}% of your take-home pay.',
       bill: 'These rules come from a bill that is still before the Senate. Until it becomes law, today’s full exemption applies.',
       overLuxuryLimit: 'Over {lct} an electric car has no exemption and is taxed like a petrol car.',
@@ -147,6 +147,7 @@ export default {
     terms: {
       title: 'The same car on a shorter or longer lease',
       cols: ['Lease', 'Drop in pay {per}', 'Saved a year vs loan', 'Due at the end'],
+      tooMuch: 'Takes all of your pay',
     },
     end: {
       title: '{amount} to keep the car at the end',
@@ -167,15 +168,17 @@ export default {
       income: 'Income used in those tests',
       incomeText: 'Taxable pay plus the reportable amount, compared with your salary now. For Child Care Subsidy, each extra {ccsStep} of family income takes off about 1 percentage point.',
       help: 'Study loan repayments',
-      helpMore: 'You repay {extra} more a year. Payroll can’t see the reportable amount, so set aside {due} for tax time.',
+      helpMore: 'You repay {extra} more a year.',
       helpLess: 'You repay {extra} less a year, so the loan takes longer to clear.',
-      helpSame: 'No change.',
+      helpSame: 'No change over the year.',
+      helpDue: ' Payroll can’t see the reportable amount, so set aside {due} for tax time.',
       surcharge: 'Medicare levy surcharge',
       surchargeMore: 'Without hospital cover you pay {extra} more a year, at tax time.',
       surchargeLess: 'You pay {extra} less a year, at tax time.',
       surchargeSame: 'No change.',
       super: 'Employer super',
       superText: 'Only if your employer pays super on the salary left after the car.',
+      superNone: 'No change: employers owe no super on pay above {superBase} a year.',
       superYear: '{amount} a year',
     },
     workings: {

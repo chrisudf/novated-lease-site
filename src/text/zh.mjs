@@ -113,7 +113,7 @@ export default {
     cashBehind: { label: '和付全款相比，每年多花', unit: '' },
     mini: { drop: '{per}到手少 {amount}', ahead: '比车贷每年省 {amount}', behind: '比车贷每年多花 {amount}' },
     notices: {
-      unaffordable: '这辆车的花费超过了全部工资。换便宜一点的车、把租期拉长，或者把工资调高再试。',
+      unaffordable: '这辆车会把工资全部扣光。换便宜一点的车、把租期拉长，或者把工资调高再试。',
       heavy: '这辆车会占掉到手工资的 {pct}%。',
       bill: '这里用的是参议院还在审议的法案。正式立法之前，仍然按现在的规则全免。',
       overLuxuryLimit: '超过 {lct} 的电车没有免税待遇，和油车一样交税。',
@@ -147,6 +147,7 @@ export default {
     terms: {
       title: '同一辆车，换个租期',
       cols: ['租期', '{per}到手少', '比车贷每年省', '到期要付'],
+      tooMuch: '工资不够扣',
     },
     end: {
       title: '到期想留下车，要付 {amount}',
@@ -167,15 +168,17 @@ export default {
       income: '这些计算用的收入',
       incomeText: '应税工资加上需申报的福利，和现在的年薪相比。领托儿补贴（CCS）的家庭，收入每多 {ccsStep}，补贴比例大约降 1 个百分点。',
       help: '学生贷款还款',
-      helpMore: '每年多还 {extra}。发工资时扣不到需申报的那部分，报税时要补 {due}，先留出来。',
+      helpMore: '每年多还 {extra}。',
       helpLess: '每年少还 {extra}，贷款要更久才能还清。',
-      helpSame: '没有变化。',
+      helpSame: '全年没有变化。',
+      helpDue: '发工资时扣不到需申报的那部分，报税时要补 {due}，先留出来。',
       surcharge: 'Medicare 附加税',
       surchargeMore: '没有医院保险的话，报税时每年多交 {extra}。',
       surchargeLess: '报税时每年少交 {extra}。',
       surchargeSame: '没有变化。',
       super: '雇主交的养老金',
       superText: '前提是雇主只按扣完车以后的工资交养老金。',
+      superNone: '没有变化：年薪超过 {superBase} 的部分，雇主本来就不用交养老金。',
       superYear: '每年 {amount}',
     },
     workings: {

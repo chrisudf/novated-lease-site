@@ -7,7 +7,7 @@ import { compute } from '../src/calc.mjs';
 import { SOURCES } from '../src/rules.mjs';
 import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
-import { results } from '../src/view.mjs';
+import { readNumber, results } from '../src/view.mjs';
 
 const app = await readFile(new URL('../src/app.mjs', import.meta.url), 'utf8');
 
@@ -54,6 +54,23 @@ for (const [path, html] of Object.entries(pages)) {
     for (const name of Object.keys(results(compute({}), t))) assert.match(html, new RegExp(` id="r-${name}"`));
   });
 }
+
+test('a study loan bill at tax time is shown even when the yearly total falls', () => {
+  const r = compute({ price: 90000, salary: 170000, years: 1, help: true });
+  assert.ok(r.helpExtra < 0 && r.taxTime.help > 5000);
+  for (const t of [en, zh]) assert.ok(results(r, t).other.includes('$5,485'));
+});
+
+test('lease lengths the pay cannot cover are marked in the table', () => {
+  const r = compute({ price: 40000, salary: 20000 });
+  assert.equal(r.flags.unaffordable, false);
+  for (const t of [en, zh]) assert.equal(results(r, t).terms.split(t.out.terms.tooMuch).length, 2);
+});
+
+test('typed numbers are read in the forms people use', () => {
+  for (const text of ['60,000', '$60 000', '60，000', '６００００']) assert.equal(readNumber(text), 60000);
+  for (const text of ['', ' ', 'abc']) assert.ok(Number.isNaN(readNumber(text)));
+});
 
 test('the results read properly for every kind of visitor', () => {
   const choices = {

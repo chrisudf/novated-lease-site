@@ -1,6 +1,6 @@
 import {
   TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, RUNNING,
 } from './rules.mjs';
 
 export function incomeTax(taxable) {
@@ -130,7 +130,8 @@ export function compute(input) {
   const taxBefore = taxAndLevy(i.salary);
   const taxAfter = taxAndLevy(taxable);
   const taxSaved = taxBefore - taxAfter;
-  const superLost = preTax * SUPER_RATE;
+  const superOn = (pay) => Math.min(pay, SUPER_BASE) * SUPER_RATE;
+  const superLost = superOn(i.salary) - superOn(taxable);
 
   // Payroll works out HELP on taxable pay alone. The reportable amount is added at tax time,
   // and so is the Medicare levy surcharge.
@@ -169,6 +170,10 @@ export function compute(input) {
 
   const afterTaxTime = helpAfter - helpWithheld + surchargeExtra;
   const takeHomeBefore = i.salary - taxBefore - helpBefore;
+  const payslip = {
+    before: { gross: i.salary, preTax: 0, tax: taxBefore, help: helpBefore, postTax: 0 },
+    after: { gross: i.salary, preTax, tax: taxAfter, help: helpWithheld, postTax },
+  };
 
   return {
     input: i,
@@ -176,10 +181,7 @@ export function compute(input) {
     runningRetail, runningPackaged, packageCost, bills,
     fbtRule, preTax, postTax, fbt, taxable, reportable,
     taxSaved,
-    payslip: {
-      before: { gross: i.salary, preTax: 0, tax: taxBefore, help: helpBefore, postTax: 0 },
-      after: { gross: i.salary, preTax, tax: taxAfter, help: helpWithheld, postTax },
-    },
+    payslip,
     taxTime: { help: helpAfter - helpWithheld, surcharge: surchargeExtra, total: afterTaxTime },
     helpExtra: helpAfter - helpBefore,
     totals: { novated, loan, cash },
@@ -197,9 +199,9 @@ export function compute(input) {
       })),
     },
     flags: {
-      unaffordable: preTax + postTax > i.salary,
+      unaffordable: payLines({ input: i, payslip }).after.net <= 0,
       heavy: (preTax - taxSaved + postTax) / takeHomeBefore,
-      bill: i.carType === 'ev' && i.signing !== 'now',
+      bill: ['ev-full-discount', 'ev-part-discount'].includes(fbtRule.rule),
       overLuxuryLimit: fbtRule.rule === 'ev-over-limit',
       overCarLimit: baseValue > CAR_LIMIT,
     },

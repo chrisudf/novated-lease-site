@@ -4,6 +4,7 @@ import {
   incomeTax, medicareLevy, helpRepayment, surcharge, leasePayment, leaseBalance, loanPayment,
   statutoryRate, luxuryAdjustment, compute, terms, payLines, roundTogether,
 } from '../src/calc.mjs';
+import { RUNNING } from '../src/rules.mjs';
 
 const near = (actual, expected, within = 0.01) =>
   assert.ok(Math.abs(actual - expected) <= within, `${actual} is not within ${within} of ${expected}`);
@@ -170,6 +171,26 @@ test('terms covers one to five years', () => {
 test('a car that costs more than the salary is flagged', () => {
   assert.equal(compute({ price: 150000, salary: 30000, years: 1 }).flags.unaffordable, true);
   assert.equal(compute({}).flags.unaffordable, false);
+  // Less than the salary, but nothing is left once tax is paid.
+  assert.equal(compute({ price: 130000, salary: 35000, years: 4 }).flags.unaffordable, true);
+});
+
+test('the notice about the bill only shows when the bill changes the sum', () => {
+  assert.equal(compute({ price: 85000, signing: '2027' }).flags.bill, true);
+  assert.equal(compute({ price: 120000, signing: '2027' }).flags.bill, false);
+  assert.equal(compute({}).flags.bill, false);
+});
+
+test('employer super stops at the maximum contributions base', () => {
+  assert.equal(compute({ salary: 300000 }).superLost, 0);
+  near(compute({}).superLost, compute({}).preTax * 0.12);
+  const across = compute({ salary: 275000 });
+  near(across.superLost, (270830 - across.taxable) * 0.12);
+});
+
+test('registration is not tied to the kind of car', () => {
+  assert.ok(Object.values(RUNNING).every((x) => !('rego' in x)));
+  assert.equal(compute({ carType: 'petrol' }).input.rego, 900);
 });
 
 test('rounding together keeps the total', () => {

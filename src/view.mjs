@@ -1,11 +1,17 @@
 // Turns a calculation into HTML. build.mjs uses it for the example, app.mjs for the visitor's numbers.
 import { payLines, roundTogether, terms } from './calc.mjs';
-import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, RESIDUAL, TAX_BRACKETS } from './rules.mjs';
+import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
 
 export function money(n) {
   const r = Math.round(n);
   return `${r < 0 ? '−' : ''}$${Math.abs(r).toLocaleString('en-AU')}`;
 }
+// A typed number, or NaN. NFKC turns the full-width digits and commas of Chinese keyboards into plain ones.
+export function readNumber(text) {
+  const plain = text.normalize('NFKC').replace(/[,$%\s]/g, '');
+  return plain === '' ? NaN : Number(plain);
+}
+
 const signed = (n) => (Math.round(n) > 0 ? '+' : '') + money(n);
 const percent = (x) => +(x * 100).toFixed(2);
 
@@ -26,6 +32,7 @@ export const LIMITS = {
   lct: money(LCT_FUEL_EFFICIENT),
   cap: money(EV_BILL.priceCap),
   ccsStep: money(CCS_STEP),
+  superBase: money(SUPER_BASE),
 };
 
 // Rows of label, bar and amount, all drawn from the same zero line. Pass `full` when the bars
@@ -102,7 +109,10 @@ function totals(r, t) {
 
 function termTable(r, t, per) {
   const o = t.out.terms;
-  const rows = terms(r.input).map((x) => `<tr${x.input.years === r.input.years ? ' class="now"' : ''}><th scope="row">${count(t.years, x.input.years)}</th><td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}</td><td>${money(x.residualWithGst)}</td></tr>`);
+  const cells = (x) => (x.flags.unaffordable
+    ? `<td colspan="3">${o.tooMuch}</td>`
+    : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}</td><td>${money(x.residualWithGst)}</td>`);
+  const rows = terms(r.input).map((x) => `<tr${x.input.years === r.input.years ? ' class="now"' : ''}><th scope="row">${count(t.years, x.input.years)}</th>${cells(x)}</tr>`);
   return `<h4>${o.title}</h4><table class="plain"><thead><tr>${o.cols.map((c) => `<th scope="col">${fill(c, { per })}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
@@ -124,13 +134,14 @@ function leave(r, t) {
 
 function other(r, t) {
   const o = t.out.other;
-  const pick = (n, more, less, same) => fill(Math.round(n) > 0 ? more : Math.round(n) < 0 ? less : same, { extra: money(Math.abs(n)), due: money(r.taxTime.help) });
+  const pick = (n, more, less, same) => fill(Math.round(n) > 0 ? more : Math.round(n) < 0 ? less : same, { extra: money(Math.abs(n)) });
+  const due = Math.round(r.taxTime.help) > 0 ? fill(o.helpDue, { due: money(r.taxTime.help) }) : '';
   const rows = [
     [o.reportable, money(r.reportable), r.reportable ? o.reportableText : o.reportableNone],
     [o.income, signed(r.incomeTest.change), fill(o.incomeText, LIMITS)],
-    r.input.help && [o.help, signed(r.helpExtra), pick(r.helpExtra, o.helpMore, o.helpLess, o.helpSame)],
+    r.input.help && [o.help, signed(r.helpExtra), pick(r.helpExtra, o.helpMore, o.helpLess, o.helpSame) + due],
     !r.input.hospitalCover && [o.surcharge, signed(r.taxTime.surcharge), pick(r.taxTime.surcharge, o.surchargeMore, o.surchargeLess, o.surchargeSame)],
-    [o.super, fill(o.superYear, { amount: money(-r.superLost) }), o.superText],
+    [o.super, fill(o.superYear, { amount: money(-r.superLost) }), Math.round(r.superLost) ? o.superText : fill(o.superNone, LIMITS)],
   ].filter(Boolean);
   return `<h4>${o.title}</h4><dl>${rows.map(([name, amount, text]) => `<div><dt>${name}</dt><dd><strong>${amount}</strong> ${text}</dd></div>`).join('')}</dl>`;
 }

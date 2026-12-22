@@ -34,3 +34,13 @@
 - **Check**: a $170,000 salary, where nothing crosses a bracket, agrees to the dollar.
 - **Lesson**: find an input that isolates the difference. It was a choice of method, so it stays,
   and the page says that the tax is "repeated every year of the lease".
+
+## 5. Judge a limit by the number the visitor sees
+
+- **Symptom**: a $130,000 car on a $35,000 salary showed −$9 in the bank and was not refused.
+- **Cause**: the check compared the car with the salary before tax, not with what is left after it.
+- **Fix**: `unaffordable` reads the same rounded payslip that the page shows, and the table of
+  lease lengths uses the flag too.
+- **Lesson**: base a warning on the figure it is about, and use it everywhere that figure appears.
+- Covered by: `a car that costs more than the salary is flagged` and `lease lengths the pay cannot
+  cover are marked in the table`.
