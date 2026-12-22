@@ -1,0 +1,55 @@
+# Novated lease, explained
+
+A site about novated leases in Australia: what one is, when it saves money, what can go wrong, and
+a calculator that shows the effect on your own pay. English at `/`, Chinese at `/zh/`.
+
+```
+node build.mjs                              # writes the site to dist/
+node --test
+python -m http.server 8331 --directory dist
+```
+
+Needs Node 24.2 or later. There is nothing to install.
+
+## Where things are
+
+| File | What it holds |
+|---|---|
+| `src/rules.mjs` | Every tax rate, limit, starting value and source link |
+| `src/calc.mjs` | The sums |
+| `src/view.mjs` | Turns a result into HTML, at build time for the example and in the browser for the visitor |
+| `src/text/en.mjs`, `zh.mjs` | All the words |
+| `src/page.mjs`, `style.css`, `app.mjs` | The page, its look, and the form in the browser |
+
+The dollar examples in the text are filled in from the calculator when the site is built, so a
+change in `rules.mjs` reaches the text as well.
+
+## How the calculator compares
+
+The headline is the net saving a year against owning the same car with a car loan, and against
+paying cash. It counts fees, interest and the residual with GST, and all three ways end with the
+car paid off. "Tax saved" is only one line of the breakdown, because on its own it overstates the
+gain. What is left out is listed on the page, under the results.
+
+Checked against:
+
+- the worked examples the ATO publishes for each rate;
+- two published quotes, for the lease payment;
+- the calculator at novatedlease.guide on 23 December 2026: four cases agree to the dollar;
+- SG Fleet's example, for the luxury vehicle adjustment.
+
+## When the rules change
+
+1. Change the figures in `src/rules.mjs`. Each block names its source.
+2. Search both text files for the year. Dates, and the names of sources in the hints, are typed.
+3. Update the expected amounts in `tests/calc.test.mjs` from the new examples.
+
+Next dates to watch: **18 March 2027** (Senate committee report on the electric car bill),
+**1 April 2027** (the bill's first start date) and **1 July 2027** (new tax year).
+
+## Before it goes public
+
+- Choose the address, then add canonical and `hreflang` links, which need full URLs.
+- Have a registered tax agent read both languages.
+- There is no enquiry form and no business name yet. Taking contact details needs both, plus a
+  privacy notice.

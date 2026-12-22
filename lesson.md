@@ -1,0 +1,36 @@
+# Lessons
+
+## 1. `hidden` does nothing on an element whose `display` is set
+
+- **Symptom**: every field showed its red "Enter a number from…" line before anyone had typed.
+- **Cause**: `small { display: block }` wins over the browser's own rule for `[hidden]`.
+- **Fix**: `[hidden] { display: none !important; }` near the top of `style.css`.
+- **Lesson**: put that rule in before the first `hidden` attribute, and look at the untouched page.
+- Not covered by a test: it only shows in a browser.
+
+## 2. The FBT percentage is a share of the car's value, not a tax rate
+
+- **Symptom**: the text said dearer electric cars would be "taxed at 15% of their value a year".
+  A reader would expect a $12,000 bill on an $80,000 car.
+- **Cause**: shorthand from the bill. 15% of the value counts as a benefit, and the tax or the
+  after-tax payment is worked out on that.
+- **Fix**: "15% of the car's value counts as a taxable benefit each year", in both languages.
+- **Lesson**: read every percentage as someone new to the subject would: a percentage of what?
+
+## 3. A figure typed into a sentence drifts from the rule it came from
+
+- **Symptom**: none seen live. The petrol price and the $45,000 tax step were typed into both
+  languages as well as kept in `rules.mjs`.
+- **Fix**: `{price}`, `{litres}`, `{bracket}` and `{cents}` are filled in from `rules.mjs`.
+- **Lesson**: a sentence that depends on a rule takes its number from the rule. `fill` throws when
+  a value is missing, so a mistake stops the build.
+- Covered by: `nothing is missing or unfilled` in `tests/build.test.mjs`.
+
+## 4. Know why two calculators differ before changing either
+
+- **Symptom**: on a $200,000 salary over three years, novatedlease.guide's total was $767 lower.
+- **Cause**: it splits the first and last part-years across financial years, which matters when the
+  deduction crosses a tax bracket. This one repeats one full year.
+- **Check**: a $170,000 salary, where nothing crosses a bracket, agrees to the dollar.
+- **Lesson**: find an input that isolates the difference. It was a choice of method, so it stays,
+  and the page says that the tax is "repeated every year of the lease".

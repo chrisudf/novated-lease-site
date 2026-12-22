@@ -1,0 +1,182 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  incomeTax, medicareLevy, helpRepayment, surcharge, leasePayment, leaseBalance, loanPayment,
+  statutoryRate, luxuryAdjustment, compute, terms, payLines, roundTogether,
+} from '../src/calc.mjs';
+
+const near = (actual, expected, within = 0.01) =>
+  assert.ok(Math.abs(actual - expected) <= within, `${actual} is not within ${within} of ${expected}`);
+const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+
+test('income tax matches the ATO table at each step', () => {
+  // Above $66,667 there is no low income offset left, so these are the published amounts.
+  near(incomeTax(135000), 31020);
+  near(incomeTax(190000), 51370);
+  near(incomeTax(100000), 4020 + 55000 * 0.3);
+  // At $45,000 the published $4,020 less a $325 offset.
+  near(incomeTax(45000), 4020 - 325);
+  assert.equal(incomeTax(18200), 0);
+});
+
+test('Medicare levy phases in as in the ATO example', () => {
+  near(medicareLevy(29000), 98.9);
+  assert.equal(medicareLevy(28011), 0);
+  near(medicareLevy(100000), 2000);
+});
+
+test('HELP repayments follow the 2026–27 table', () => {
+  assert.equal(helpRepayment(69528), 0);
+  near(helpRepayment(80000), 1570.8);
+  near(helpRepayment(129717), 9028.35);
+  near(helpRepayment(200000), 20000);
+});
+
+test('Medicare levy surcharge matches the ATO example', () => {
+  near(surcharge(90000, 27000), 1170);
+  assert.equal(surcharge(105000, 0), 0);
+});
+
+test('lease payment matches two published quotes', () => {
+  near(leasePayment(58150, 16231.01, 60, 8.41), 1005.96);
+  near(leasePayment(58150, 16231.01, 60, 11.5), 1115.6, 0.02);
+});
+
+test('lease balance runs from the amount financed down to the residual', () => {
+  const p = leasePayment(50000, 15000, 48, 9);
+  near(leaseBalance(p, 15000, 48, 9, 0), 50000);
+  near(leaseBalance(p, 15000, 48, 9, 48), 15000);
+  assert.ok(leaseBalance(p, 15000, 48, 9, 12) > leaseBalance(p, 15000, 48, 9, 24));
+});
+
+test('loan payment clears the loan', () => {
+  near(loanPayment(12000, 12, 0), 1000);
+  let owed = 60000;
+  const p = loanPayment(60000, 60, 7.59);
+  for (let k = 0; k < 60; k++) owed = owed * (1 + 0.0759 / 12) - p;
+  near(owed, 0, 1e-6);
+});
+
+test('electric car rules: today, and in the bill', () => {
+  const rate = (...a) => statutoryRate(...a).rate;
+  assert.equal(rate('petrol', 40000, 'now'), 0.2);
+  assert.equal(rate('hybrid', 40000, 'now'), 0.2);
+  assert.equal(rate('ev', 91661, 'now'), 0);
+  assert.equal(rate('ev', 91662, 'now'), 0.2);
+  assert.equal(rate('ev', 75000, '2027'), 0);
+  assert.equal(rate('ev', 90000, '2027'), 0.15);
+  assert.equal(rate('ev', 95000, '2027'), 0.2);
+  assert.equal(rate('ev', 60000, '2029'), 0.15);
+});
+
+test('reportable fringe benefit on an exempt electric car', () => {
+  near(compute({ price: 78500, onRoad: 3000 }).reportable, 15100 * 1.8868);
+});
+
+// The same cases entered in the calculator at novatedlease.guide on 23 December 2026.
+// "payments" is its "Lease: payments incl. running costs" line.
+test('agrees with an independent calculator to the dollar', () => {
+  const cases = [
+    [{ carType: 'ev', price: 60000, salary: 100000, years: 5 }, 55421, 16962],
+    [{ carType: 'petrol', price: 60000, salary: 100000, years: 5 }, 79788, 16962],
+    [{ carType: 'ev', price: 85000, salary: 150000, years: 5, signing: '2027' }, 91895, 24336],
+    [{ carType: 'ev', price: 70000, salary: 170000, years: 3 }, 38026, 32980],
+  ];
+  for (const [input, payments, residual] of cases) {
+    const r = compute(input);
+    near(r.input.years * (r.preTax - r.taxSaved + r.postTax), payments, 1);
+    near(r.residualWithGst, residual, 1);
+  }
+});
+
+const GRID = [];
+for (const carType of ['ev', 'hybrid', 'petrol'])
+  for (const price of [25000, 60000, 80000, 130000])
+    for (const salary of [40000, 100000, 260000])
+      for (const years of [1, 3, 5])
+        for (const other of [
+          {}, { signing: '2027' }, { signing: '2029', help: true }, { hospitalCover: false },
+          { superOnReduced: true, gstPassedOn: false },
+        ]) GRID.push({ carType, price, salary, years, ...other });
+
+test('the items in the breakdown add up to the saving', () => {
+  for (const input of GRID) {
+    const r = compute(input);
+    near(sum(r.breakdown), r.savedAYear.vsLoan, 1e-6);
+  }
+});
+
+test('the bills add up to what leaves the pay', () => {
+  for (const input of GRID) {
+    const r = compute(input);
+    near(sum(r.bills), r.preTax + r.postTax, 1e-6);
+  }
+});
+
+test('payslip lines add up in whole dollars', () => {
+  for (const input of GRID) for (const payPeriods of [52, 26, 12]) {
+    const p = payLines(compute({ ...input, payPeriods }));
+    for (const c of [p.before, p.after]) {
+      assert.equal(c.gross - c.preTax - c.tax - c.help - c.postTax, c.net);
+      for (const v of Object.values(c)) assert.ok(Number.isInteger(v));
+    }
+    assert.equal(p.less, p.before.net - p.after.net);
+  }
+});
+
+test('a petrol car pays its way out of FBT, an exempt electric car has none', () => {
+  const petrol = compute({ carType: 'petrol' });
+  near(petrol.postTax, petrol.baseValue * 0.2);
+  assert.equal(petrol.reportable, 0);
+  const ev = compute({ carType: 'ev' });
+  assert.equal(ev.postTax, 0);
+  assert.equal(ev.fbt, 0);
+});
+
+test('a car whose costs are below its taxable value leaves some FBT to pay', () => {
+  const r = compute({ carType: 'petrol', price: 60000, km: 0, insurance: 0, service: 0, rego: 0, rate: 0.01, adminFee: 0, setupFee: 0, years: 5 });
+  assert.ok(r.fbt > 0);
+  near(sum(r.breakdown), r.savedAYear.vsLoan, 1e-6);
+});
+
+test('luxury vehicle adjustment matches SG Fleet’s example, and only applies over the car limit', () => {
+  near(luxuryAdjustment(75782.32, 28418.37, 48, 69674), 34.09);
+  assert.equal(compute({ price: 70000 }).luxuryAdjustment, 0);
+  assert.ok(compute({ price: 85000 }).luxuryAdjustment > 0);
+});
+
+test('HELP: less is withheld during the year and more is due at tax time', () => {
+  const r = compute({ help: true });
+  assert.ok(r.payslip.after.help < r.payslip.before.help);
+  near(r.taxTime.help, helpRepayment(r.taxable + r.reportable) - helpRepayment(r.taxable));
+  near(r.helpExtra, r.taxTime.help - (r.payslip.before.help - r.payslip.after.help));
+  // It pays off the visitor's own debt, so the cost comparison does not move.
+  near(r.savedAYear.vsLoan, compute({ help: false }).savedAYear.vsLoan, 1e-9);
+});
+
+test('an employer that keeps the GST credit makes the lease dearer', () => {
+  const passed = compute({});
+  const kept = compute({ gstPassedOn: false });
+  assert.ok(kept.savedAYear.vsLoan < passed.savedAYear.vsLoan);
+  assert.equal(kept.breakdown.gstRunning, 0);
+});
+
+test('terms covers one to five years', () => {
+  const list = terms({ price: 60000 });
+  assert.deepEqual(list.map((r) => r.input.years), [1, 2, 3, 4, 5]);
+  for (let k = 1; k < 5; k++) assert.ok(list[k].residual < list[k - 1].residual);
+});
+
+test('a car that costs more than the salary is flagged', () => {
+  assert.equal(compute({ price: 150000, salary: 30000, years: 1 }).flags.unaffordable, true);
+  assert.equal(compute({}).flags.unaffordable, false);
+});
+
+test('rounding together keeps the total', () => {
+  assert.equal(sum(roundTogether({ a: 1.4, b: 1.4, c: 1.4 }, 4.2)), 4);
+  assert.equal(sum(roundTogether({ a: 2.6, b: -1.4, c: 0.6 }, 1.8)), 2);
+  for (const input of GRID) {
+    const r = compute(input);
+    assert.equal(sum(roundTogether(r.breakdown, r.savedAYear.vsLoan)), Math.round(r.savedAYear.vsLoan));
+  }
+});

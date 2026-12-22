@@ -1,0 +1,127 @@
+// Every figure the calculator takes from the law or a published source.
+// Each block names its source, so a new financial year means checking this file only.
+
+export const CHECKED = '2026-12-23';
+export const TAX_YEAR = '2026\u2060–\u206027'; // with word joiners, so it never splits across two lines
+
+// ATO, "Tax rates – Australian resident", updated 13 August 2026.
+export const TAX_BRACKETS = [
+  { over: 190000, base: 51370, rate: 0.45 },
+  { over: 135000, base: 31020, rate: 0.37 },
+  { over: 45000, base: 4020, rate: 0.3 },
+  { over: 18200, base: 0, rate: 0.15 },
+];
+
+// ATO, "Low income tax offset", updated 1 December 2026.
+export const LITO = { full: 700, first: 37500, firstTaper: 0.05, second: 45000, secondBase: 325, secondTaper: 0.015 };
+
+// ATO, "Medicare levy reduction for low-income earners" (single). The 2026–27 threshold is
+// not published yet, so this is the 2025–26 one.
+export const MEDICARE = { rate: 0.02, lowIncome: 28011, phaseIn: 0.1 };
+
+// ATO, "Study and training loan repayment thresholds and rates", updated 30 June 2026.
+export const HELP = [
+  { over: 186050, flat: 0.1 },
+  { over: 129717, base: 9028, rate: 0.17 },
+  { over: 69528, base: 0, rate: 0.15 },
+];
+
+// ATO, "Medicare levy surcharge income, thresholds and rates", updated 22 June 2026 (single).
+export const SURCHARGE = [
+  { over: 164000, rate: 0.015 },
+  { over: 123000, rate: 0.0125 },
+  { over: 105000, rate: 0.01 },
+];
+
+// ATO, "Car thresholds from 1 July", published 9 June 2026.
+export const CAR_LIMIT = 69883;
+export const LCT_FUEL_EFFICIENT = 91661;
+
+// ATO ID 2002/1004: lowest residual as a share of cost, by years of lease.
+export const RESIDUAL = { 1: 0.6563, 2: 0.5625, 3: 0.4688, 4: 0.375, 5: 0.2813 };
+
+// ATO, "Fringe benefits tax – rates and thresholds", updated 20 May 2026.
+export const FBT = { statutory: 0.2, rate: 0.47, grossUpType1: 2.0802, grossUpType2: 1.8868, reportableOver: 2000 };
+
+// Treasury Laws Amendment (Tax Reform No. 4) Bill 2026, explanatory memorandum, table 5.1 and
+// paragraphs 5.43–5.45. Passed the House on 29 October 2026, still before the Senate: not law.
+export const EV_BILL = { priceCap: 75000, discounted: 0.15 };
+
+// ATO, "What payments are qualifying earnings": salary given up for a car does not have to
+// count for super. The rate has been 12% since 1 July 2025.
+export const SUPER_RATE = 0.12;
+
+// Services Australia, "Your income can affect Child Care Subsidy": 1 point for every $5,000.
+export const CCS_STEP = 5000;
+
+export const GST = 0.1;
+
+// The rate for companies that are not small, as in SG Fleet's luxury vehicle adjustment example.
+export const COMPANY_TAX = 0.3;
+
+// Most quotes start payments two months in and take them at the start of the month.
+// Same definition as the rate survey behind the default rate below.
+export const DEFERRED_MONTHS = 2;
+
+// Starting values. All of them can be changed on the page.
+export const DEFAULTS = {
+  carType: 'ev',
+  price: 60000,
+  onRoadShare: 0.05,
+  salary: 100000,
+  years: 5,
+  payPeriods: 26,
+  signing: 'now',
+  rate: 9.7, // novatedlease.guide: median of 833 posted quotes, 16 December 2026
+  setupFee: 500,
+  adminFee: 300, // same survey: about the middle of the providers' yearly fees
+  km: 15000, // the distance RAC uses in its Car Running Costs guide
+  loanRate: 7.59, // Finder: average fixed car loan rate, December 2026
+  help: false,
+  hospitalCover: true,
+  superOnReduced: false,
+  gstPassedOn: true,
+};
+
+// Petrol in cents a litre: AIP, week to 13 December 2026. Litres per 100 km: the use implied by
+// RAC's 2026 figures for petrol medium SUVs and the RAV4 hybrid.
+export const FUEL = { price: 195.2, hybrid: 4.8, petrol: 7.6 };
+const centsPerKm = (litres) => Math.round((FUEL.price * litres) / 10) / 10;
+
+// Yearly costs that depend on the kind of car, GST included.
+// energy: cents per km. The electric one is the ATO home charging rate from 1 April 2026.
+// insurance: CHOICE, January 2026, average for a new car.
+// service: RAC's 2026 servicing figures plus a set of tyres over about four years.
+export const RUNNING = {
+  ev: { energy: 5.47, rego: 900, insurance: 2440, service: 700 },
+  hybrid: { energy: centsPerKm(FUEL.hybrid), rego: 900, insurance: 2005, service: 800 },
+  petrol: { energy: centsPerKm(FUEL.petrol), rego: 900, insurance: 1865, service: 800 },
+};
+
+// Links shown on the page, in order.
+export const SOURCES = {
+  tax: 'https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents',
+  lito: 'https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/tax-offsets/tax-offsets-a-m/low-income-tax-offset',
+  medicare: 'https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy/medicare-levy-reduction/medicare-levy-reduction-for-low-income-earners',
+  help: 'https://www.ato.gov.au/tax-rates-and-codes/study-and-training-support-loans-rates-and-repayment-thresholds',
+  mls: 'https://www.ato.gov.au/individuals-and-families/medicare-and-private-health-insurance/medicare-levy-surcharge/medicare-levy-surcharge-income-thresholds-and-rates',
+  fbt: 'https://www.ato.gov.au/tax-rates-and-codes/fringe-benefits-tax-rates-and-thresholds',
+  ev: 'https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/fringe-benefits-tax/types-of-fringe-benefits/fbt-on-cars-other-vehicles-parking-and-tolls/electric-cars-exemption',
+  bill: 'https://www.ato.gov.au/about-ato/new-legislation/in-detail/businesses/electric-car-discount-more-sustainable-fbt-treatment-of-electric-cars',
+  rfba: 'https://www.ato.gov.au/individuals-and-families/jobs-and-employment-types/working-as-an-employee/reportable-fringe-benefits-for-employees/consequences-of-having-a-reportable-fringe-benefits-amount',
+  residual: 'https://www.ato.gov.au/law/view/document?docid=AID/AID20021004/00001',
+  lease: 'https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/fringe-benefits-tax/types-of-fringe-benefits/fbt-on-cars-other-vehicles-parking-and-tolls/cars-and-fbt/car-leasing-and-fbt',
+  gst: 'https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/in-detail/your-industry/motor-vehicle-and-transport/gst-and-vehicles-purchased-under-novated-leases',
+  limit: 'https://www.ato.gov.au/businesses-and-organisations/small-business-newsroom/car-thresholds-from-1-july',
+  adjustment: 'https://www.sgfleet.com/docs/australialibraries/novated/novated-support/luxury-vehicle-adjustment-aug25',
+  super: 'https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/what-payments-are-qualifying-earnings',
+  ccs: 'https://www.servicesaustralia.gov.au/your-income-can-affect-child-care-subsidy?context=41186',
+  code: 'https://asic.gov.au/regulatory-resources/find-a-document/regulatory-guides/rg-203-do-i-need-a-credit-licence/',
+  rates: 'https://novatedlease.guide/costs-and-savings/novated-lease-interest-rates-reddit-quotes/',
+  borrow: 'https://novatedlease.guide/special-and-policy/borrowing-capacity/',
+  early: 'https://novatedlease.guide/risks/early-termination/',
+  loan: 'https://www.finder.com.au/car-loans',
+  insurance: 'https://www.choice.com.au/money/insurance/car/articles/the-cost-of-insuring-electric-vehicles',
+  running: 'https://rac.com.au/horizons/drive/car-running-costs-2026',
+  fuel: 'https://convenienceworldmagazine.com.au/weekly-petrol-prices-13-12-26/',
+};
