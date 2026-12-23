@@ -87,11 +87,19 @@ function quote(r, t, per) {
 
 function notices(r, t) {
   const n = t.out.notices;
-  const values = { ...LIMITS, pct: Math.round(r.flags.heavy * 100), adjustment: money(r.luxuryAdjustment) };
+  const values = {
+    ...LIMITS, pct: Math.round(r.flags.heavy * 100), adjustment: money(r.luxuryAdjustment),
+    gap: money(Math.abs(r.luxuryGap)), onRoad: money(r.input.onRoad),
+    before: money(r.input.salary), after: money(r.incomeTest.after), step: money(r.incomeTest.step),
+    due: money(r.taxTime.total),
+  };
   return [
     r.flags.lowResidual && ['bad', n.lowResidual],
     r.flags.heavy > 0.4 && ['bad', n.heavy],
     r.flags.overLuxuryLimit && ['bad', n.overLuxuryLimit],
+    r.flags.nearLuxuryLimit && (r.flags.overLuxuryLimit ? ['', n.nearOver] : ['bad', n.nearUnder]),
+    Math.round(r.taxTime.total) > 0 && ['', n.taxTime],
+    r.incomeTest.step && r.input.hospitalCover && ['', n.rebateStep],
     r.flags.bill && ['', n.bill],
     r.flags.overCarLimit && ['', n.overCarLimit],
     r.luxuryAdjustment >= 1 && ['', n.luxuryAdjustment],
@@ -121,14 +129,15 @@ function totals(r, t) {
   const rows = ['novated', 'loan', 'cash'].map((k) => ({
     label: fill(o[k], { loanRate: r.input.loanRate }), value: r.totals[k], kind: k === 'novated' ? 'plus' : 'other',
   }));
-  return [fill(o.title, { years: count(t.years, r.input.years) }), `${bars(rows)}<p class="note">${o.note}</p>`];
+  const note = r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
+  return [fill(o.title, { years: count(t.years, r.input.years) }), `${bars(rows)}<p class="note">${note}</p>`];
 }
 
 function termTable(r, t, per) {
   const o = t.out.terms;
   const cells = (x) => (x.flags.unaffordable
     ? `<td colspan="3">${o.tooMuch}</td>`
-    : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}</td><td>${money(x.residualWithGst)}</td>`);
+    : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}<small>${fill(o.inAll, { amount: money(x.savedAYear.vsLoan * x.input.years) })}</small></td><td>${money(x.residualWithGst)}</td>`);
   const rows = terms(r.input).map((x) => `<tr${x.input.years === r.input.years ? ' class="now"' : ''}><th scope="row">${count(t.years, x.input.years)}</th>${cells(x)}</tr>`);
   return [o.title, `<table class="plain"><thead><tr>${o.cols.map((c) => `<th scope="col">${fill(c, { per })}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${r.quote ? `<p class="note">${o.quoted}</p>` : ''}`];
 }

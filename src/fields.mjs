@@ -14,6 +14,7 @@ export const RANGES = {
   insurance: [0, 20000],
   service: [0, 20000],
   loanRate: [0, 40],
+  earnRate: [0, 20],
 };
 export const CHOICES = {
   hasQuote: [false, true],

@@ -88,12 +88,18 @@ export function luxuryAdjustment(financed, residual, months, carLimit = CAR_LIMI
   return Math.max(0, (lostDeductions * COMPANY_TAX) / (1 - COMPANY_TAX) / months);
 }
 
+// On-road costs are a guess until the visitor types them, and the electric car exemption turns on
+// the price without them. Within this much of the threshold, the guess could decide the answer.
+const NEAR_LIMIT = 3000;
+
 // The GST in the price that the finance company claims back.
 const gstOnCar = (i) => Math.min(i.price - i.onRoad, CAR_LIMIT) / 11;
 
-// Fill in anything the visitor has not typed.
-export function withDefaults(input) {
+// Fill in anything the visitor has not typed. A field given as undefined counts as not typed.
+export function withDefaults(given) {
+  const input = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined));
   const i = { ...DEFAULTS, ...RUNNING[input.carType ?? DEFAULTS.carType], ...input };
+  i.onRoadGuessed = input.onRoad === undefined;
   i.onRoad = Math.min(i.price, input.onRoad ?? Math.round((i.price * i.onRoadShare) / 100) * 100);
   i.quoteResidual = input.quoteResidual ?? Math.round((i.price - gstOnCar(i)) * RESIDUAL[i.years] * (1 + GST));
   return i;
@@ -175,11 +181,21 @@ export function compute(input) {
   // Totals over the term, each ending with the car owned outright. A bigger HELP repayment
   // clears the visitor's own debt sooner, so it is cash out but not a cost.
   const residualWithGst = residual * (1 + GST);
-  const novated = i.years * (preTax - taxSaved + postTax + surchargeExtra) + residualWithGst
-    + (i.superOnReduced ? superLost * i.years : 0);
+  const novatedYearly = preTax - taxSaved + postTax + surchargeExtra + (i.superOnReduced ? superLost : 0);
   const loanMonthly = loanPayment(i.price, months, i.loanRate);
-  const loan = loanMonthly * months + runningRetail * i.years;
-  const cash = i.price + runningRetail * i.years;
+  const plain = {
+    novated: novatedYearly * i.years + residualWithGst,
+    loan: loanMonthly * months + runningRetail * i.years,
+  };
+  // Money that is paid later can earn something in the meantime: in an offset account, the home
+  // loan rate. So each total is what would have to be set aside today, earning that rate, to meet
+  // its payments. Cash pays for the car on day one, the others month by month, and the residual
+  // falls due on the last day. With no rate these are the plain sums.
+  const e = i.earnRate / 100 / 12;
+  const today = (monthly) => (e ? (monthly * (1 - (1 + e) ** -months)) / e : monthly * months);
+  const novated = today(novatedYearly / 12) + residualWithGst * (1 + e) ** -months;
+  const loan = today(loanMonthly + runningRetail / 12);
+  const cash = i.price + today(runningRetail / 12);
 
   // The same difference, item by item and per year. The items add up to (loan - novated) / years.
   const leaseInterest = rentals + residual - financed;
@@ -193,12 +209,18 @@ export function compute(input) {
     gstPostTax: -bills.gstPostTax,
     fees: -(i.setupFee / i.years + i.adminFee),
     interest: (loanInterest - leaseInterest) / i.years,
+    earned: (loan - plain.loan - (novated - plain.novated)) / i.years,
     surcharge: -surchargeExtra,
     fbt: -fbt,
     super: i.superOnReduced ? -superLost : 0,
   };
 
   const afterTaxTime = helpAfter - helpWithheld + surchargeExtra;
+  // The surcharge and the private health rebate go by steps of income, and the reportable amount
+  // can lift the visitor over one. The highest step crossed, if any.
+  const incomeAfter = taxable + reportable;
+  const step = SURCHARGE.map((x) => x.over).find((over) => i.salary <= over && incomeAfter > over) ?? 0;
+  const luxuryGap = LCT_FUEL_EFFICIENT - baseValue;
   const takeHomeBefore = i.salary - taxBefore - helpBefore;
   const payslip = {
     before: { gross: i.salary, preTax: 0, tax: taxBefore, help: helpBefore, postTax: 0 },
@@ -222,7 +244,8 @@ export function compute(input) {
     // How much more the lease payments come to than at the middle rate of the survey.
     quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle) * payments } : null,
     luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,
-    incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP },
+    incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP, after: incomeAfter, step },
+    luxuryGap,
     leaving: {
       monthly: payment * (1 + GST),
       // The bill for ending the lease after each full year. `full` is every payment that is left
@@ -248,6 +271,7 @@ export function compute(input) {
       heavy: (preTax - taxSaved + postTax) / takeHomeBefore,
       bill: ['ev-full-discount', 'ev-part-discount'].includes(fbtRule.rule),
       overLuxuryLimit: fbtRule.rule === 'ev-over-limit',
+      nearLuxuryLimit: i.carType === 'ev' && i.onRoadGuessed && Math.abs(luxuryGap) <= NEAR_LIMIT,
       overCarLimit: baseValue > CAR_LIMIT,
     },
   };

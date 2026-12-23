@@ -64,11 +64,12 @@ ${amount('salary', [40000, 300000, 1000])}
 ${choice('years')}
 ${choice('payPeriods')}
 <div class="amount wide" id="signing-row"><label for="signing">${c.signing.label}</label><select id="signing" name="signing">${CHOICES.signing.map((v) => `<option value="${v}">${c.signing[v]}</option>`).join('')}</select></div>
+${group('employer', tick('gstPassedOn') + tick('superOnReduced'))}
 <details><summary><span>${c.more}<small id="r-assumed">${results(compute({}), t).assumed}</small></span></summary>
-${group('lease', amount('rate') + amount('setupFee') + amount('adminFee') + amount('onRoad') + tick('gstPassedOn'))}
+${group('lease', amount('rate') + amount('setupFee') + amount('adminFee') + amount('onRoad'))}
 ${group('running', amount('km') + amount('energy') + amount('rego') + amount('insurance') + amount('service'))}
-${group('you', tick('help') + tick('hospitalCover') + tick('superOnReduced'))}
-${group('compare', amount('loanRate'))}
+${group('you', tick('help') + tick('hospitalCover'))}
+${group('compare', amount('loanRate') + amount('earnRate'))}
 </details>
 <p class="foot"><button type="reset">${c.reset}</button><small>${c.privacy}</small></p>
 </form>`;

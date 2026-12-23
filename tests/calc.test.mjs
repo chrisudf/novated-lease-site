@@ -276,3 +276,54 @@ test('rounding together keeps the total', () => {
     assert.equal(sum(roundTogether(r.breakdown, r.savedAYear.vsLoan)), Math.round(r.savedAYear.vsLoan));
   }
 });
+
+test('the example on the page keeps its headline figures', () => {
+  const r = compute({});
+  assert.equal(Math.round(r.savedAYear.vsLoan), 4662);
+  assert.equal(Math.round(r.savedAYear.vsCash), 2204);
+  assert.deepEqual(Object.values(r.totals).map(Math.round), [72383, 95693, 83403]);
+  assert.equal(payLines(r).less, 427);
+});
+
+test('a field given as undefined counts as not typed', () => {
+  const plain = compute({});
+  const r = compute({ rate: undefined, salary: undefined, onRoad: undefined });
+  assert.equal(r.payment, plain.payment);
+  assert.equal(r.taxSaved, plain.taxSaved);
+});
+
+test('money that earns elsewhere makes paying later cheaper', () => {
+  const plain = compute({});
+  const r = compute({ earnRate: 6 });
+  // Cash pays for the car on day one, so only its running costs shrink.
+  assert.ok(r.totals.cash < plain.totals.cash && r.totals.cash > r.input.price);
+  assert.ok(r.totals.novated < plain.totals.novated);
+  assert.ok(r.savedAYear.vsCash > plain.savedAYear.vsCash + 1000);
+  near(sum(r.breakdown), r.savedAYear.vsLoan, 1e-6);
+  assert.equal(plain.breakdown.earned, 0);
+  // A petrol car that loses to cash at no rate wins once the cash would sit in an offset account.
+  assert.ok(compute({ carType: 'petrol' }).savedAYear.vsCash < 0);
+  assert.ok(compute({ carType: 'petrol', earnRate: 6 }).savedAYear.vsCash > 0);
+  // One payment a month for a year at 12% a year is worth 11.2551 payments today.
+  const year = compute({ years: 1, earnRate: 12, km: 0, rego: 0, insurance: 0, service: 0 });
+  near(year.totals.loan / year.loanMonthly, 11.2551, 0.0001);
+});
+
+test('a guess at on-road costs close to the exemption threshold is pointed out', () => {
+  assert.equal(compute({ price: 60000 }).flags.nearLuxuryLimit, false);
+  const under = compute({ price: 95000 });
+  assert.ok(under.flags.nearLuxuryLimit && !under.flags.overLuxuryLimit && under.luxuryGap > 0);
+  const over = compute({ price: 97000 });
+  assert.ok(over.flags.nearLuxuryLimit && over.flags.overLuxuryLimit && over.luxuryGap < 0);
+  // The visitor's own figure is not a guess, and a petrol car has no threshold to be near.
+  assert.equal(compute({ price: 95000, onRoad: 4800 }).flags.nearLuxuryLimit, false);
+  assert.equal(compute({ price: 95000, carType: 'petrol' }).flags.nearLuxuryLimit, false);
+});
+
+test('income lifted past a surcharge step by the reportable amount is found', () => {
+  assert.equal(compute({}).incomeTest.step, 105000);
+  near(compute({}).incomeTest.after, 105209, 1);
+  assert.equal(compute({ salary: 150000 }).incomeTest.step, 0);
+  assert.equal(compute({ salary: 120000 }).incomeTest.step, 123000);
+  assert.equal(compute({ carType: 'petrol' }).incomeTest.step, 0);
+});

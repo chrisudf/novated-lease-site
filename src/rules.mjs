@@ -88,6 +88,7 @@ export const DEFAULTS = {
   adminFee: 300, // the same survey: about the middle of the providers' yearly fees
   km: 15000, // the distance RAC uses in its Car Running Costs guide
   loanRate: 7.59, // Finder: average fixed car loan rate, December 2026
+  earnRate: 0, // what the visitor's money earns elsewhere, a year. Not counted until they give a rate
   help: false,
   hospitalCover: true,
   rego: 900, // registration and CTP, the same for every kind of car

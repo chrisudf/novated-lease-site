@@ -243,6 +243,7 @@ button:hover { background: #fff; }
 .now td:last-child { box-shadow: 12px 0 var(--wash); }
 .sum > * { border-top: 2px solid var(--ink); font-weight: 800; }
 .plain th { line-height: 1.4; }
+.plain td small { display: block; font-weight: 400; font-size: 14px; color: var(--soft); }
 dl { display: grid; }
 dl div { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 4px 28px; padding-block: 14px; border-top: 1px solid var(--line); }
 dt { font-weight: 600; }

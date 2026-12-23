@@ -33,6 +33,17 @@ paying cash. It counts fees, interest and the residual with GST, and all three w
 car paid off. "Tax saved" is only one line of the breakdown, because on its own it overstates the
 gain. What is left out is listed on the page, under the results.
 
+The totals are plain sums unless the visitor enters what their money earns elsewhere (0 as shipped).
+With a rate, each total is what would have to be set aside today to meet its payments: cash pays for
+the car on day one, the loan and the lease month by month, and the residual on the last day. At 6%
+the example saves $3,964 a year against cash instead of $2,204, and a petrol car goes from losing
+to cash to beating it.
+
+Three things that are not in the headline are said above the results when they apply: a bill at
+tax time for a study loan or the surcharge, a lower private health rebate when the reportable
+amount lifts income past a step, and an electric car whose price is within $3,000 of the luxury car
+tax threshold while its on-road costs are still the 5% guess.
+
 Checked against:
 
 - the worked examples the ATO publishes for each rate;

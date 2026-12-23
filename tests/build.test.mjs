@@ -75,6 +75,22 @@ test('a study loan bill at tax time is shown even when the yearly total falls', 
   for (const t of [en, zh]) assert.ok(results(r, t).other.includes('$5,485'));
 });
 
+test('what the headline leaves out is said above the results', () => {
+  const said = (input, t) => results(compute(input), t).notices;
+  for (const t of [en, zh]) {
+    // The example's own income passes $105,000 once the reportable amount is added.
+    assert.ok(said({}, t).includes('$105,209'));
+    assert.ok(!said({ salary: 150000 }, t).includes('$155'));
+    // A study loan and no hospital cover: both are settled at tax time.
+    assert.ok(said({ help: true, hospitalCover: false }, t).includes('$4,279'));
+    // $1,461 under the threshold on a guess of $4,800 for on-road costs.
+    assert.ok(said({ price: 95000 }, t).includes('$1,461') && said({ price: 95000 }, t).includes('$4,800'));
+    assert.ok(said({ price: 97000 }, t).includes('$439'));
+    assert.ok(results(compute({ earnRate: 6 }), t).totals.includes('6%'));
+    assert.ok(results(compute({}), t).terms.includes('$23,310'));
+  }
+});
+
 test('lease lengths the pay cannot cover are marked in the table', () => {
   const r = compute({ price: 40000, salary: 20000 });
   assert.equal(r.flags.unaffordable, false);
