@@ -24,6 +24,7 @@ h1, h2, h3, h4, p, ul, dl, dd, figure, fieldset { margin: 0; padding: 0; }
 h1, h2, h3, h4 { font-weight: 800; line-height: 1.2; text-wrap: balance; }
 h1 { font-size: clamp(42px, 5.8vw, 78px); line-height: 1.02; letter-spacing: -.025em; }
 h2 { font-size: clamp(32px, 3.8vw, 50px); line-height: 1.08; letter-spacing: -.015em; }
+:lang(zh) h1, :lang(zh) h2 { line-height: 1.25; letter-spacing: 0; } /* Chinese has no room to spare above and below */
 h3 { font-size: 21px; }
 h3.big { font-size: clamp(24px, 2.4vw, 32px); }
 h4 { font-size: 20px; }
