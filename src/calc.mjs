@@ -57,7 +57,8 @@ export function impliedRate(financed, residual, months, payment) {
   return high;
 }
 
-// What is still owed on the lease after `elapsed` months, before GST and any break fee.
+// What is still owed on the lease after `elapsed` months if no interest is charged for the time
+// after that, before GST and any fee.
 export function leaseBalance(payment, residual, months, yearlyRate, elapsed) {
   const r = yearlyRate / 100 / 12;
   let owed = residual * (1 + r) ** -(months - elapsed);
@@ -224,10 +225,17 @@ export function compute(input) {
     incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP },
     leaving: {
       monthly: payment * (1 + GST),
-      owed: Array.from({ length: i.years - 1 }, (_, k) => ({
-        year: k + 1,
-        amount: leaseBalance(payment, residual, months, i.rate, (k + 1) * 12) * (1 + GST),
-      })),
+      // The bill for ending the lease after each full year. `full` is every payment that is left
+      // plus the residual, as Easi and FleetPartners describe it, so it still has the interest for
+      // the years ahead in it. `least` has none of that interest.
+      owed: Array.from({ length: i.years - 1 }, (_, k) => {
+        const elapsed = (k + 1) * 12;
+        return {
+          year: k + 1,
+          full: (payment * (months - elapsed) + residual) * (1 + GST),
+          least: leaseBalance(payment, residual, months, i.rate, elapsed) * (1 + GST),
+        };
+      }),
     },
     flags: {
       residualOdd,

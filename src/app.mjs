@@ -159,7 +159,10 @@ for (const band of bands) reading.observe(band);
 // On a wide screen the form stays in view while the results scroll past. When it is taller than
 // the window, it is the foot of the form that stays.
 const bar = document.querySelector('.bar');
-const pin = () => form.style.setProperty('--top', `${Math.min(bar.offsetHeight + 16, innerHeight - form.offsetHeight - 20)}px`);
+const pin = () => {
+  const covered = bar.offsetHeight + parseFloat(getComputedStyle(bar).top); // part of the bar may scroll away
+  form.style.setProperty('--top', `${Math.min(covered + 16, innerHeight - form.offsetHeight - 20)}px`);
+};
 new ResizeObserver(pin).observe(form);
 addEventListener('resize', pin);
 

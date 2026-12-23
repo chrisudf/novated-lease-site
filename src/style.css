@@ -39,7 +39,7 @@ fieldset { border: 0; }
 
 /* Bands: colour to the edge of the screen, content up to 1240px. Two white ones in a row share a gap. */
 .band { padding: clamp(56px, 7vw, 112px) max(20px, calc((100vw - 1240px) / 2), 4vw); }
-#why, #payoff, #compare, #ask, #faq, #sources { padding-top: 0; scroll-margin-top: 40px; }
+#why, #payoff, #compare, #fbt, #ask, #faq, #sources { padding-top: 0; scroll-margin-top: 40px; }
 .sky { background: linear-gradient(#4aa5db, #c4e7f7); }
 .night { background: var(--ink); color: #c9d6e3; }
 .night :is(h2, h3, b, a) { color: #fff; }
@@ -80,7 +80,7 @@ table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nu
 caption { text-align: left; font-weight: 800; font-size: 20px; line-height: 1.3; padding-bottom: 10px; }
 th { text-align: left; font-weight: 400; }
 td, thead th { text-align: right; }
-td, .payoff th[scope=row], #r-terms th[scope=row] { white-space: nowrap; }
+td, .payoff th[scope=row], :is(#r-terms, #r-leave) th[scope=row] { white-space: nowrap; }
 thead th { text-wrap: balance; font-size: 14.5px; line-height: 1.3; color: var(--soft); vertical-align: bottom; }
 thead th:first-child { text-align: left; }
 th, td { padding: 10px 0 8px 14px; border-top: 1px solid var(--line); }
@@ -125,7 +125,7 @@ figure figcaption { font-weight: 600; padding-bottom: 14px; }
 .gains h3 { margin-bottom: 6px; }
 .figure { font-size: 15px; line-height: 1.35; color: var(--soft); }
 .figure strong { display: block; font-size: 42px; line-height: 1.05; letter-spacing: -.02em; font-weight: 800; color: var(--ink); }
-#payoff h2 { margin-bottom: clamp(32px, 4vw, 56px); }
+:is(#payoff, #fbt) h2 { margin-bottom: clamp(32px, 4vw, 56px); }
 .payoff td { font-weight: 600; }
 .neg { color: var(--red-text); }
 .payoff thead tr:first-child th:not(:first-child) { text-align: center; color: var(--ink); font-weight: 800; font-size: 17px; }
@@ -145,6 +145,16 @@ figure figcaption { font-weight: 600; padding-bottom: 14px; }
 .compare tbody th { width: 19%; padding-left: 0; font-weight: 600; }
 .compare tr > :nth-child(2) { width: 31%; background: var(--wash); }
 .compare thead tr > :nth-child(2) { border-radius: 12px 12px 0 0; }
+
+/* Fringe benefits tax and interest */
+#fbt tr:not(.sum) td { font-weight: 600; }
+#fbt > h3 { margin-top: clamp(44px, 5vw, 72px); }
+.dates { table-layout: fixed; }
+.dates caption { font-size: 17px; font-weight: 400; }
+.dates :is(th, td):not(:first-child) { text-align: center; padding-inline: 8px; }
+.dates thead tr:first-child > td { width: 31%; }
+.dates thead tr:first-child th { color: var(--ink); font-weight: 800; font-size: 17px; }
+.dates thead tr:last-child > * { vertical-align: top; }
 
 /* Calculator */
 #calculator .head { margin-bottom: clamp(28px, 4vw, 48px); }
@@ -243,10 +253,13 @@ dt { font-weight: 600; }
 .risks h3 { margin-bottom: 8px; }
 
 /* Getting a lease */
-.steps { list-style: none; margin: clamp(28px, 4vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(28px, 4vw, 64px); counter-reset: step; }
+.thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(28px, 4vw, 64px); margin: clamp(28px, 4vw, 52px) 0 0; padding: 0; }
+#fbt .thirds { margin-top: 24px; }
+.steps { list-style: none; counter-reset: step; }
 .steps li { margin: 0; counter-increment: step; }
 .steps li::before { content: counter(step); font-weight: 800; font-size: 42px; line-height: 1; color: var(--blue); }
-.steps h3 { margin: 8px 0 6px; }
+.thirds h3 { margin-bottom: 6px; }
+.steps h3 { margin-top: 8px; }
 :is(.steps, .read) a { white-space: nowrap; }
 
 /* Checklist, questions, sources */
@@ -270,6 +283,13 @@ dt { font-weight: 600; }
 footer.band { padding-block: 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 48px; }
 footer p:first-child { max-width: 46em; }
 
+@media (max-width: 1240px) {
+  /* Two rows. The first scrolls away and the menu stays. */
+  html { scroll-padding-top: 47px; }
+  .bar { display: grid; grid-template: 60px 48px / 1fr auto; height: auto; top: -60px; }
+  .bar nav { grid-area: 2 / 1 / auto / -1; margin-inline: -20px; padding-inline: 20px 40px; height: 100%; align-items: center; overflow-x: auto; scrollbar-width: none; gap: 22px; mask-image: linear-gradient(90deg, #000 calc(100% - 44px), #0000); }
+  .bar nav a { flex: none; }
+}
 @media (max-width: 1100px) {
   .sheet { grid-template-columns: minmax(0, 1fr); }
   .inputs { border-radius: 18px 18px 0 0; }
@@ -280,12 +300,8 @@ footer p:first-child { max-width: 46em; }
   .mini b { flex: none; text-decoration: underline; }
 }
 @media (max-width: 900px) {
-  /* Two rows. The first scrolls away and the menu stays. */
-  html { scroll-padding-top: 47px; }
-  .bar { display: grid; grid-template: 60px 48px / 1fr auto; height: auto; top: -60px; }
-  .bar nav { grid-area: 2 / 1 / auto / -1; margin-inline: -20px; padding-inline: 20px 40px; height: 100%; align-items: center; overflow-x: auto; scrollbar-width: none; gap: 22px; mask-image: linear-gradient(90deg, #000 calc(100% - 44px), #0000); }
-  .bar nav a { flex: none; }
-  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .thirds { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(28px, 4vw, 64px); }
   .hero, .split, .split.even { grid-template-columns: minmax(0, 1fr); }
   .paper { margin-top: 132px; max-width: 560px; }
   .chain { grid-template-columns: minmax(0, 1fr); gap: 18px; }
@@ -313,6 +329,10 @@ footer p:first-child { max-width: 46em; }
   .stack { margin-top: -24px; }
   .stack .fold { margin: 0; }
   .steps { gap: 28px; }
+  .dates thead tr:first-child > td { width: 36%; }
+  .dates :is(th, td):not(:first-child) { padding-inline: 3px; }
+  .dates thead tr:first-child th { font-size: 15px; }
+  .dates thead tr:last-child th { font-size: 13.5px; }
   .compare, .compare :is(tbody, tr, th, td) { display: block; }
   .compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .compare tr { padding-block: 18px 12px; border-top: 1px solid var(--line); }

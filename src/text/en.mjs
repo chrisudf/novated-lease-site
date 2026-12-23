@@ -6,7 +6,7 @@ export default {
   description: 'What a novated lease is, when it saves money, what can go wrong and how to get one. The calculator shows the effect on your own pay and the real interest rate in a quote.',
   other: { code: 'zh-Hans', label: '中文', aria: '切换到中文' },
   skip: 'Skip to the calculator',
-  nav: { label: 'On this page', how: 'How it works', why: 'Benefits', calculator: 'Calculator', risks: 'Risks', steps: 'Getting one', faq: 'Questions' },
+  nav: { label: 'On this page', how: 'How it works', why: 'Benefits', fbt: 'FBT and interest', calculator: 'Calculator', risks: 'Risks', steps: 'Getting one', faq: 'Questions' },
   per: { 52: 'a week', 26: 'a fortnight', 12: 'a month' },
   years: { one: '1 year', many: '{n} years' },
 
@@ -80,10 +80,36 @@ export default {
     rows: [
       { name: 'Who owns the car', novated: 'The finance company, until you pay the residual', loan: 'You. On a secured loan the lender can take it if you stop paying', cash: 'You' },
       { name: 'What you pay with', novated: 'Salary before tax for an exempt electric car. For a petrol car, part before tax and part after', loan: 'Pay after tax', cash: 'Savings' },
-      { name: 'Interest', novated: 'The middle quote is {middle}%', loan: '{loanRate}% on average', cash: 'None, but the money stops earning' },
+      { name: 'Interest', novated: 'The middle quote is {middle}%, normally fixed', loan: '{loanRate}% on average if fixed. You can also choose variable', cash: 'None, but the money stops earning' },
       { name: 'When it ends', novated: 'Pay the residual, sell the car or lease again', loan: 'Nothing left to pay, unless the loan has a balloon', cash: 'Doesn’t apply' },
       { name: 'If you change jobs', novated: 'The payments come back to you, unless the new employer takes them on', loan: 'No effect', cash: 'No effect' },
       { name: 'To sell early', novated: 'Pay out the remaining payments and the residual first', loan: 'Pay out the loan first', cash: 'Sell any time' },
+    ],
+  },
+
+  fbt: {
+    h2: 'Fringe benefits tax (FBT) and interest',
+    petrolTitle: 'How the tax works on a petrol car',
+    petrolText: 'The tax office treats a car from your employer as a benefit to you, and counts {share}% of its price each year. This is one year for a {price} petrol car:',
+    sum: [
+      { name: 'Price without on-road costs', amount: '{petrolBase}' },
+      { name: 'Taxable benefit, {share}% of that', amount: '{benefit}' },
+      { name: 'Fringe benefits tax on it', amount: '{fbtOwed}' },
+      { name: 'The same tax once you pay {benefit} from after-tax salary', amount: '$0' },
+    ],
+    petrolAfter: 'Leases are normally set up the last way. Most of that {benefit} still pays for the lease and the bills, and {postTaxGst} of it is GST, but none of it saves income tax. So a petrol car has only {petrolPreTax} a year taken before tax, against {evPreTax} for an electric car at the same price.',
+    petrolNote: 'The tax is the benefit × {grossUp} × {fbtRate}%. If you drive a lot for work, the benefit can be worked out from a logbook instead.',
+    datesTitle: 'Electric cars, by signing date',
+    datesCaption: 'Share of the price that counts as a taxable benefit each year',
+    law: 'Rules today', bill: 'Proposed, not law yet', signed: 'Lease signed',
+    when: { now: 'Before April 2027', 2027: 'April 2027 to March 2029', 2029: 'From April 2029' },
+    kinds: ['Electric, up to {cap}', 'Electric, {cap} to {lct}', 'Electric, over {lct}', 'Hybrid, petrol or diesel'],
+    datesNote: 'The bill passed the House of Representatives on 29 October 2026, and a Senate committee is due to report by 18 March 2027. If it doesn’t pass, today’s rules stay.',
+    rateTitle: 'The interest rate is normally fixed',
+    rate: [
+      { title: 'Your payment stays the same', text: 'Once the lease starts, the rate and the payment normally stay as they are until it ends. If the Reserve Bank raises rates you pay no more, and if it cuts them you pay no less. A car loan can be fixed or variable.' },
+      { title: 'It can still change before delivery', text: 'Some providers hold the quoted rate until delivery. Others set it when the lease starts, and people have reported rises of about 1 point. On a {price} car over five years that adds {point} before tax. Ask whether your rate is locked, and until when.' },
+      { title: 'Ending early may not save interest', text: 'The usual sum is every payment that is left, plus the residual, so you pay the interest for the years ahead as well. Whether anything comes off is up to the finance company.' },
     ],
   },
 
@@ -193,10 +219,10 @@ export default {
     },
     leave: {
       title: '{amount} a month if you leave the job',
-      text: 'That is the lease payment with GST, from after-tax pay, until a new employer takes the lease over. Running costs come on top. To end the lease instead, you would pay out:',
+      text: 'That is the lease payment with GST, from after-tax pay, until a new employer takes the lease over. Running costs come on top. To end the lease instead, you pay everything that is left plus the residual. Whether any future interest comes off is up to the finance company.',
       textShort: 'That is the lease payment with GST, from after-tax pay, until a new employer takes the lease over. Running costs come on top.',
-      after: { one: 'After 1 year', many: 'After {n} years' },
-      note: 'With GST and the residual, before any early termination fee.',
+      cols: ['After', 'Payments left plus residual', 'If future interest is waived'],
+      note: 'With GST, before any early termination fee. Get the finance company’s figure in writing before you decide.',
     },
     other: {
       title: 'What else changes',
@@ -249,7 +275,7 @@ export default {
     intro: 'Amounts are for the same example.',
     items: [
       { title: 'You leave the job and the lease follows you', text: 'The payments come back to you, from after-tax pay and with GST added: {leaveMonthly} a month here, before running costs. A new employer can take the lease over, but doesn’t have to.' },
-      { title: 'Getting out early is expensive', text: 'After two years it would take {owed} to pay the lease out, residual included. Selling the car may not bring in that much.' },
+      { title: 'Getting out early is expensive', text: 'After two years, the payments left and the residual come to {owedFull}. Even if the finance company took off all the interest for the time that is left, it would be {owedLeast}. Selling the car may not bring in that much.' },
       { title: 'The car may be worth less than the residual', text: 'The residual is fixed when you sign: {residual} with GST here. If the car sells for less, you pay the difference.' },
       { title: 'The interest rate is usually higher than a car loan', text: 'In {quotes} quotes collected by novatedlease.guide the middle rate was {rate}%. The average fixed car loan is {loanRate}%. Some quotes don’t show the rate at all.' },
       { title: 'Your income looks higher on paper', text: 'Even an exempt electric car goes on your income statement as a reportable fringe benefit: {rfba} here. It isn’t taxed, but it counts as income for HELP repayments, the Medicare levy surcharge, the private health rebate, Child Care Subsidy, Family Tax Benefit, Parental Leave Pay and child support.' },
@@ -291,7 +317,7 @@ export default {
       'Is my super worked out on my full salary?',
       'Which extras, such as lease protection or damage cover, are in the amount financed?',
       'Can I choose my own insurer, or bring my own finance?',
-      'What does it cost to end the lease early?',
+      'What does it cost to end the lease early? Is the interest for the time left taken off?',
       'What happens if I take unpaid leave, lose my job, or the car is written off?',
       'What happens to running-cost money I don’t use?',
     ],
@@ -302,7 +328,6 @@ export default {
   faq: {
     h2: 'Common questions',
     items: [
-      { q: 'What changes for electric cars in April 2027?', a: 'Nothing is law yet. The bill passed the House of Representatives on 29 October 2026, and a Senate committee is due to report by 18 March 2027. As written, for leases signed from 1 April 2027 to 31 March 2029, electric cars up to {cap} stay exempt. From there to the {lct} threshold, 15% of the car’s value counts as a taxable benefit each year, and above it the standard 20%. From 1 April 2029 it is 15% for every electric car under the threshold.' },
       { q: 'Do I own the car?', a: 'Not during the lease. The finance company owns it until the lease ends and the residual is paid.' },
       { q: 'Do I have to drive a certain distance?', a: 'No. The taxable value is a flat share of the car’s price, however far you drive, and private use is fine.' },
       { q: 'Is a plug-in hybrid treated as electric?', a: 'Not since 1 April 2025, except for some leases that were already running. For a new lease it is treated like a petrol car.' },
@@ -323,9 +348,9 @@ export default {
     official: 'Government websites', others: 'Other websites',
     items: {
       tax: 'Income tax rates for residents', lito: 'Low income tax offset', medicare: 'Medicare levy reduction', help: 'Study loan repayment rates', mls: 'Medicare levy surcharge',
-      fbt: 'Fringe benefits tax rates', ev: 'Electric car exemption', bill: 'Proposed electric car changes', rfba: 'What reportable fringe benefits count towards', residual: 'Minimum residual values',
+      fbt: 'Fringe benefits tax rates', statutory: 'The taxable value of a car', ev: 'Electric car exemption', bill: 'Proposed electric car changes', rfba: 'What reportable fringe benefits count towards', residual: 'Minimum residual values',
       lease: 'What makes a genuine lease', gst: 'GST on novated leases', limit: 'Car limit and luxury car tax thresholds', adjustment: 'Luxury vehicle adjustment', super: 'Super and salary packaging', ccs: 'Income and Child Care Subsidy', code: 'National Credit Code',
-      rates: 'Interest rates in quotes people posted', borrow: 'Effect on home loan borrowing', early: 'Ending a lease early', loan: 'Average car loan rates', insurance: 'Average car insurance', running: 'Running costs', fuel: 'Petrol price',
+      rates: 'Interest rates in quotes people posted', fixed: 'Whether the rate is fixed', payout: 'What an early payout includes', borrow: 'Effect on home loan borrowing', early: 'Ending a lease early', loan: 'Average car loan rates', insurance: 'Average car insurance', running: 'Running costs', fuel: 'Petrol price',
       carloan: 'Secured car loans and balloons', steps: 'Steps to get a lease', who: 'Who can get one', visa: 'One finance company’s conditions', quote: 'How to read a quote', saved: 'Why “tax saved” misleads', reserve: 'The reserve at Smart Leasing and MillarX',
     },
   },

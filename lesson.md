@@ -74,3 +74,14 @@
   start with the price and the lease length.
 - **Lesson**: test a form in the order it is laid out, with every later field still at its default.
 - Covered by: `a payment follows a change in how often the visitor is paid`.
+
+## 9. A figure for the best case has to say so
+
+- **Symptom**: the page said that ending the example lease after two years takes $47,226. By the sum
+  the providers publish it is $56,580.
+- **Cause**: the bill was worked out like a loan, with no interest after the last day. The page linked
+  as the source says that a lease has no principal, and that everything left is owed.
+- **Fix**: both figures are shown, the full one first, with what makes the difference.
+- **Lesson**: a source is there for its method as well as its numbers. Read how it gets the figure
+  before linking to it.
+- Covered by: `ending a lease early is shown at its full price, and at the least it can come to`.
