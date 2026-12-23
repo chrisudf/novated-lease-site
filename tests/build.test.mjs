@@ -269,6 +269,22 @@ test('the table of signing dates follows the same rule as the calculator', () =>
   }
 });
 
+test('the worked saving adds up to the headline, and to the loan figure beside it', () => {
+  const r = compute({});
+  const dollars = (n) => `$${Math.round(n).toLocaleString('en-AU')}`;
+  for (const html of Object.values(pages)) {
+    const part = html.slice(html.indexOf('id="worth"'), html.indexOf('id="fit"'));
+    const cells = [...part.matchAll(/<td[^>]*>([^<]*\d[^<]*)<\/td>/g)].map((m) => Number(m[1].replace(/[−–]/, '-').replace(/[^\d-]/g, '')));
+    assert.equal(cells.length, 7);
+    const total = cells.pop();
+    assert.equal(cells.reduce((a, b) => a + b), total);
+    assert.equal(total, Math.round(r.totals.cash - r.totals.novated));
+    assert.ok(cells.slice(0, 3).every((n) => n > 0) && cells.slice(3).every((n) => n < 0));
+    assert.ok(part.includes(`${r.input.rate}%`));
+    assert.ok(part.includes(dollars(r.totals.loan - r.totals.novated)));
+  }
+});
+
 test('the petrol example adds up', () => {
   for (const html of Object.values(pages)) {
     const part = html.slice(html.indexOf('id="fbt"'), html.indexOf('class="plain dates"'));

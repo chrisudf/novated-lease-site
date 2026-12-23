@@ -7,7 +7,7 @@ export function money(n) {
   const r = Math.round(n);
   return `${r < 0 ? '−' : ''}$${Math.abs(r).toLocaleString('en-AU')}`;
 }
-const signed = (n) => (Math.round(n) > 0 ? '+' : '') + money(n);
+export const signed = (n) => (Math.round(n) > 0 ? '+' : '') + money(n);
 const percent = (x) => +(x * 100).toFixed(2);
 
 // Put values into a sentence. A name with no value is a mistake in the text, so it throws.

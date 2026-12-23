@@ -1,10 +1,10 @@
 // The whole page as one HTML string, for one language.
 import { skyline } from './skyline.mjs';
-import { compute, payLines, statutoryRate, withDefaults } from './calc.mjs';
+import { compute, payLines, roundTogether, statutoryRate, withDefaults } from './calc.mjs';
 import { CHOICES, RANGES } from './fields.mjs';
 import { CHECKED, DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR, TERM_QUOTES } from './rules.mjs';
 import en from './text/en.mjs';
-import { LIMITS, bars, count, fill, money, results } from './view.mjs';
+import { LIMITS, bars, count, fill, money, results, signed } from './view.mjs';
 
 const SYMBOLS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#113556"/>
@@ -178,6 +178,19 @@ function payoffTable(t) {
 <tbody>${rows.join('')}</tbody></table></div><p class="note">${p.note}</p>`;
 }
 
+// The example's saving against cash over the whole lease, line by line. The lines are the
+// calculator's own breakdown, rounded so that they add up to the saving at the top of the page.
+function worthTable(r, t, say) {
+  const w = t.worth;
+  const { taxSaved, gstCar, gstRunning, gstResidual, fees } = r.breakdown;
+  const { years } = r.input;
+  const total = r.totals.cash - r.totals.novated;
+  const items = { taxSaved, gstCar, gstRunning, interest: -r.leaseInterest / years, fees, gstResidual };
+  const whole = roundTogether(Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v * years])), total);
+  const group = (title, keys) => `<tbody><tr><th scope="colgroup" colspan="2">${title}</th></tr>${keys.map((k) => `<tr><th scope="row">${w.rows[k]}</th><td${whole[k] < 0 ? ' class="neg"' : ''}>${signed(whole[k])}</td></tr>`).join('')}</tbody>`;
+  return `<table class="plain worth"><caption>${say(w.caption)}</caption>${group(w.saves, ['taxSaved', 'gstCar', 'gstRunning'])}${group(w.adds, ['interest', 'fees', 'gstResidual'])}<tbody><tr class="sum"><th scope="row">${w.ahead}</th><td>${money(total)}</td></tr></tbody></table>`;
+}
+
 // How much of the price is taxed, for each kind of car and signing date. It asks the same rule as
 // the calculator.
 function datesTable(t, say) {
@@ -226,6 +239,11 @@ export function page(t, { root, otherHref }) {
     postTaxGst: money(petrol.bills.gstPostTax),
     petrolPreTax: money(petrol.preTax),
     evPreTax: money(r.preTax),
+    term: count(t.years, r.input.years),
+    leaseRate: r.input.rate,
+    loanInterest: money(r.loanInterest),
+    aheadLoan: money(r.totals.loan - r.totals.novated),
+    petrolBehind: money(petrol.totals.novated - petrol.totals.cash),
     point: money(compute({ rate: r.input.rate + 1 }).rentals - r.rentals),
     super: money(r.superLost),
     rate: LIMITS.middle,
@@ -246,7 +264,7 @@ export function page(t, { root, otherHref }) {
   const list = (items) => `<ul>${items.map((x) => `<li>${say(x)}</li>`).join('')}</ul>`;
   const questions = items => items.map(x => `<details class="qa"><summary>${x.q}</summary><p>${say(x.a)}</p></details>`).join('');
   const lite = t.ui.lite;
-  const { how, why, payoff, compare, fbt, calc, risks, steps, ask, faq, sources, footer } = t;
+  const { how, why, payoff, worth, compare, fbt, calc, risks, steps, ask, faq, sources, footer } = t;
 
   return `<!doctype html>
 <html lang="${t.code}">
@@ -379,6 +397,13 @@ ${SYMBOLS}
   <div class="thirds">${fbt.rate.map((x) => `<div><h3>${x.title}</h3><p>${say(x.text)}</p></div>`).join('')}</div>
 </section>
   </details>
+</section>
+<section class="band learn" id="worth">
+  <h2>${worth.h2}</h2><p class="intro">${worth.rule}</p>
+  <div class="split even">
+    <div>${worthTable(r, t, say)}<p class="note">${say(worth.note)}</p></div>
+    <dl>${worth.points.map((x) => `<div><dt>${x.title}</dt><dd>${say(x.text)}</dd></div>`).join('')}</dl>
+  </div>
 </section>
 <section class="band learn" id="fit">
   <h2>${lite.fit}</h2>

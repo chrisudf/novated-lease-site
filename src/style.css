@@ -918,3 +918,11 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 #rate-info-panel p { margin: 6px 0 8px; font-size: 14px; }
 #rate-info-panel a { color: #174fa5; text-decoration: underline; }
 @media print { #rate-info { display: none; } }
+#worth .split { margin-top: 26px; }
+#worth dl { align-content: start; gap: 0; }
+#worth dl div { grid-template-columns: minmax(0, 1fr); }
+#worth dl div:first-child { border-top: 0; padding-top: 0; }
+#worth dt { font-weight: 700; }
+#worth dd { margin: 0; color: var(--soft); }
+.worth tbody + tbody th[scope=colgroup] { padding-top: 18px; }
+.worth th[scope=colgroup] { font-weight: 700; color: var(--soft); }
