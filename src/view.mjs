@@ -1,6 +1,7 @@
 // Turns a calculation into HTML. build.mjs uses it for the example, app.mjs for the visitor's numbers.
-import { payLines, roundTogether, terms } from './calc.mjs';
-import { CAR_LIMIT, CCS_STEP, DIV293, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
+import { market, atRate, ceiling, offsetSeries } from './decisions.mjs';
+import { ownership, budget, cashBreakEven, compute, policyChecks, project, payLines, roundTogether, terms } from './calc.mjs';
+import { CAR_LIMIT, CCS_STEP, DIV293, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, TERM_QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
 
 export function money(n) {
   const r = Math.round(n);
@@ -60,13 +61,50 @@ export function payslip(r, t) {
 <tfoot><tr><th scope="row">${s.net}</th><td>${money(p.before.net)}</td><td>${money(p.after.net)}</td></tr></tfoot></table>`;
 }
 
+function comparison(r, t) {
+  const { comparison, years } = r.input;
+  const gap = r.totals[comparison] - r.totals.novated;
+  const term = count(t.years, years);
+  const ahead = Math.round(gap) >= 0;
+  return { term, gap, years, ahead, label: t.ui[comparison] };
+}
+
+function rateImpact(r, t) {
+  if (r.input.hasQuote) return '';
+  const u = t.ui;
+  const diff = Math.round(r.rateDifference);
+  const total = fill(u.interest, { term: count(t.years, r.input.years), amount: money(r.leaseInterest) });
+  const change = fill(diff > 0 ? u.rateMore : u.rateLess, { rate: TERM_QUOTES[r.input.years].middle, amount: money(Math.abs(diff)) });
+  return `<strong>${total}</strong>${diff ? `<span class="${diff > 0 ? 'higher' : 'lower'}">${change}</span>` : ''}`;
+}
+
 function lead(r, t, per) {
   const p = payLines(r);
-  const figure = (text, amount, cls) => `<p class="${cls}"><span>${fill(text.label, { per })}</span> <strong>${money(amount)}</strong> <span>${fill(text.unit, { per })}</span></p>`;
-  const saved = (name, amount) => (Math.round(amount) >= 0
-    ? figure(t.out[`${name}Ahead`], amount, 'ahead')
-    : figure(t.out[`${name}Behind`], -amount, 'behind'));
-  return figure(t.out.drop, p.less, 'drop') + saved('loan', r.savedAYear.vsLoan) + saved('cash', r.savedAYear.vsCash);
+  const { term, gap, years, ahead, label } = comparison(r, t);
+  const u = t.ui;
+  const title = fill(ahead ? u.saves : u.costs, { term });
+  const drop = fill(t.out.mini.drop, { per, amount: money(p.less) });
+  const reserve = fill(u.reserve, { per, sum: money(budget(r).reserve) });
+  const rateLabel = fill(r.quote ? u.inferredRate : u.leaseRate, { rate: +r.input.rate.toFixed(2) });
+  const annual = fill(u.lite.annual, { sum: money(Math.abs(gap) / years) });
+  return `<div class="headline"><h3>${title}</h3>
+    <strong class="${ahead ? 'saving' : 'extra'}">${money(Math.abs(gap))}</strong>
+    <a class="rate-summary" href="#${r.quote ? 'quotePayment' : 'rate'}">${rateLabel}</a> <span>${label} · ${annual}${r.input.earnRate ? ' · ' + basis(r,u) : ''}</span></div>
+    <div class="metrics"><div>${drop}<b>${money(p.before.net)} → ${money(p.after.net)}</b></div>
+      <div>${u.tail}<b>${money(r.residualWithGst)}</b>${reserve}</div></div>`;
+}
+
+function projection(r, t) {
+  const rows = project(r);
+  if (!rows.length) return '';
+  const u = t.ui;
+  const lease = rows.reduce((sum, x) => sum + x.cost, r.residualWithGst);
+  const running = r.runningRetail * r.input.years;
+  const totals = fill(u.projected, { lease: money(lease), cash: money(r.input.price + running),
+    loan: money(r.input.deposit + r.loanMonthly * 12 * r.input.years + running) });
+  return `<h4>${u.schedule}</h4><div class="scroll"><table><thead><tr>${u.cols.map(x => `<th scope="col">${x}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(x => `<tr><th scope="row">${x.year}</th><td>${money(x.taxSaved)}</td><td>${money(x.reportable)}</td><td>${money(x.help)}</td><td>${money(x.cost)}</td></tr>`).join('')}</tbody></table></div>
+    <p>${totals}</p><p class="note">${u.projection}</p>`;
 }
 
 // The rate behind the visitor's own quote, and where it sits among the quotes in the survey.
@@ -77,19 +115,20 @@ function quote(r, t, per) {
   if (r.flags.residualOdd) return `<p class="bad">${fill(o.residualOdd, { rate: r.input.rate })}</p>`;
   if (r.flags.quoteOdd) return `<p class="bad">${fill(o.odd, { per, rate: r.input.rate })}</p>`;
   if (!r.quote) return `<p class="note">${fill(o.waiting, { rate: r.input.rate })}</p>`;
-  const rate = Math.round(r.input.rate * 10) / 10;
-  const values = { ...LIMITS, rate: rate.toFixed(1), extra: money(Math.abs(r.quote.extra)) };
-  const verdict = rate < QUOTES.low ? o.cheap : rate > QUOTES.high ? o.dear
-    : rate < QUOTES.middle ? o.less : rate > QUOTES.middle ? o.more : o.same;
+  const rate = +r.input.rate.toFixed(2);
+  const sample = TERM_QUOTES[r.input.years];
+  const values = { ...LIMITS, ...sample, quotes: sample.count, term: count(t.years, r.input.years), rate, extra: money(Math.abs(r.quote.extra)) };
+  const verdict = rate < sample.low ? o.cheap : rate > sample.high ? o.dear
+    : rate < sample.middle ? o.less : rate > sample.middle ? o.more : o.same;
   // The scale runs from 5% to 15%, which takes in nearly all of the survey.
   const at = (x) => Math.min(100, Math.max(0, (x - 5) * 10)).toFixed(1);
   const label = (x) => `<span style="left:${at(x)}%">${x}%</span>`;
   return `<h4>${fill(o.title, values)}</h4>
-<div class="scale" aria-hidden="true"><i style="left:${at(QUOTES.low)}%;width:${(at(QUOTES.high) - at(QUOTES.low)).toFixed(1)}%"></i><b style="left:${at(QUOTES.middle)}%"></b><em style="left:${at(rate)}%"></em>${[QUOTES.low, QUOTES.middle, QUOTES.high].map(label).join('')}</div>
+<div class="scale" aria-hidden="true"><i style="left:${at(sample.low)}%;width:${(at(sample.high) - at(sample.low)).toFixed(1)}%"></i><b style="left:${at(sample.middle)}%"></b><em style="left:${at(rate)}%"></em>${[sample.low, sample.middle, sample.high].map(label).join('')}</div>
 <p>${fill(verdict, values)}</p><p class="note">${fill(o.scale, values)}</p><p class="note">${r.input.quoteCount === undefined ? o.note : fill(o.noteCount, { n: r.input.quoteCount })}</p>`;
 }
 
-// The same answer in a line under the two numbers from the quote, where it was typed. On a phone
+// Show the rate beside the quote inputs as well. On a phone
 // the results are a long way below.
 function rated(r, t, per) {
   const o = t.out.quote;
@@ -100,7 +139,7 @@ function rated(r, t, per) {
   if (r.flags.quoteOdd) return bad(o.odd);
   if (r.flags.highResidual) return bad(t.out.notices.highResidual);
   if (r.flags.lowResidual) return bad(t.out.notices.lowResidual);
-  return r.quote ? fill(o.title, { rate: (Math.round(r.input.rate * 10) / 10).toFixed(1) }) : '';
+  return r.quote ? fill(o.title, { rate: +r.input.rate.toFixed(2) }) : '';
 }
 
 function notices(r, t) {
@@ -111,7 +150,8 @@ function notices(r, t) {
     before: money(r.input.salary), after: money(r.incomeTest.after), step: money(r.incomeTest.step),
     due: money(r.taxTime.total), fbt: money(r.fbt), div293: money(r.div293.change),
   };
-  return [
+  const alerts = [
+    r.adjustment && ['', t.ui.adjusted],
     r.flags.lowResidual && ['bad', n.lowResidual],
     r.flags.highResidual && ['bad', n.highResidual],
     r.flags.heavy > 0.4 && ['bad', n.heavy],
@@ -120,11 +160,19 @@ function notices(r, t) {
     r.flags.nearLuxuryLimit && (r.flags.overLuxuryLimit ? ['', n.nearOver] : ['bad', n.nearUnder]),
     Math.round(r.taxTime.total) > 0 && ['', n.taxTime],
     Math.round(r.div293.change) > 0 && ['', n.div293],
-    r.incomeTest.step && r.input.hospitalCover && ['', n.rebateStep],
+
+    r.input.help && r.input.helpBalance !== undefined && ['', t.ui.debt],
+    r.flags.uncertain && ['bad', fill(t.ui.uncertain, {
+      sum: money(compute({ ...r.input, firstUse: 'since', lctHistory: 'no' }).totals.novated),
+    })],
+    r.fbtRule.rule === 'ev-ineligible' && ['', t.ui.excluded],
     r.flags.bill && ['', n.bill],
     r.flags.overCarLimit && ['', n.overCarLimit],
     r.luxuryAdjustment >= 1 && ['', n.luxuryAdjustment],
   ].filter(Boolean).map(([cls, text]) => `<p class="${cls}">${fill(text, values)}</p>`).join('');
+  const rebate = r.incomeTest.step && r.input.hospitalCover
+    ? `<details class="rebate"><summary>${t.ui.lite.medicare}</summary><p>${fill(r.input.family ? t.ui.familyStep : n.rebateStep, values)}</p></details>` : '';
+  return alerts + rebate;
 }
 
 function bills(r, t, per) {
@@ -138,11 +186,19 @@ function bills(r, t, per) {
 
 function parts(r, t) {
   const p = t.out.parts;
-  const total = r.savedAYear.vsLoan;
-  const rows = Object.entries(roundTogether(r.breakdown, total)).filter(([, v]) => v)
-    .map(([k, value]) => ({ label: p[k], value, text: signed(value) }));
+  const cash = r.input.comparison === 'cash';
+  const total = cash ? r.savedAYear.vsCash : r.savedAYear.vsLoan;
+  const breakdown = { ...r.breakdown };
+  if (cash) {
+    breakdown.loanFees = 0;
+    breakdown.interest -= r.loanInterest / r.input.years;
+    breakdown.earned += total - r.savedAYear.vsLoan + r.loanCharges / r.input.years;
+  }
+  const labels = cash ? { ...p, interest: t.ui.cashInterest, earned: t.ui.cashEarned } : p;
+  const rows = Object.entries(roundTogether(breakdown, total)).filter(([, v]) => v)
+    .map(([k, value]) => ({ label: labels[k], value, text: signed(value) }));
   const title = Math.round(total) >= 0 ? p.ahead : p.behind;
-  return [fill(title, { amount: money(Math.abs(total)) }), `${bars(rows)}<p class="note">${fill(p.note, { loanRate: r.input.loanRate })}</p>`];
+  return [fill(title, { amount: money(Math.abs(total)) }), `${bars(rows)}<p class="note">${cash ? t.ui.cashNote : fill(p.note, { loanRate: r.input.loanRate })}</p>`];
 }
 
 function totals(r, t) {
@@ -150,17 +206,27 @@ function totals(r, t) {
   const rows = ['novated', 'loan', 'cash'].map((k) => ({
     label: fill(o[k], { loanRate: r.input.loanRate }), value: r.totals[k], kind: k === 'novated' ? 'plus' : 'other',
   }));
-  const note = r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
-  return [fill(o.title, { years: count(t.years, r.input.years) }), `${bars(rows)}<p class="note">${note}</p>`];
+  rows.sort((a, b) => a.value - b.value);
+  rows.forEach((x, n) => {
+    x.kind = n ? 'other' : 'best';
+    if (!n) x.label += ` · ${t.ui.cheapest}`;
+  });
+  const note = r.input.earnRate && r.input.valuation === 'future' ? fill(t.ui.d.futureNote, {rate:r.input.earnRate})
+    : r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
+  return [fill(t.ui.period, { term: count(t.years, r.input.years) }) + (r.input.earnRate ? ' · ' + basis(r, t.ui) : ''), `${bars(rows)}<p class="note">${note}</p>`];
 }
 
 function termTable(r, t, per) {
   const o = t.out.terms;
+  const columns = [...o.cols];
+  const note = r.quote ? o.quoted : r.input.rateMode === 'auto' ? t.ui.tableAuto : t.ui.tableManual;
+  const key = r.input.comparison === 'cash' ? 'vsCash' : 'vsLoan';
+  if (key === 'vsCash') columns[2] = t.ui.cashAnnual;
   const cells = (x) => (x.flags.unaffordable
     ? `<td colspan="3">${o.tooMuch}</td>`
-    : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}<small>${fill(o.inAll, { amount: money(x.savedAYear.vsLoan * x.input.years) })}</small></td><td>${money(x.residualWithGst)}</td>`);
-  const rows = terms(r.input).map((x) => `<tr${x.input.years === r.input.years ? ' class="now"' : ''}><th scope="row">${count(t.years, x.input.years)}</th>${cells(x)}</tr>`);
-  return [o.title, `<table class="plain"><thead><tr>${o.cols.map((c) => `<th scope="col">${fill(c, { per })}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${r.quote ? `<p class="note">${o.quoted}</p>` : ''}`];
+    : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear[key])}<small>${fill(o.inAll, { amount: money(x.savedAYear[key] * x.input.years) })}</small></td><td>${money(x.residualWithGst)}</td>`);
+  const rows = terms(r.input).map((x) => `<tr${x.input.years === r.input.years ? ' class="now"' : ''}><th scope="row">${count(t.years, x.input.years)}<small>${+x.input.rate.toFixed(2)}%</small></th>${cells(x)}</tr>`);
+  return [o.title, `<table class="plain"><thead><tr>${columns.map((c) => `<th scope="col">${fill(c, { per })}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note">${note}</p>`];
 }
 
 function end(r, t) {
@@ -196,7 +262,8 @@ function other(r, t) {
 function workings(r, t) {
   const o = t.out.workings;
   const lines = [
-    ['price', money(r.input.price)], ['gst', money(-r.gstCredit)], ['setup', money(r.input.setupFee)], ['financed', money(r.financed), 'sum'],
+    ['price', money(r.input.price)], ['gst', money(-r.gstCredit)], ['setup', money(r.input.setupFee)],
+    ...(r.adjustment || r.input.extras || r.upfrontInsurance ? [['adjustment', money(r.adjustment + r.input.extras + r.upfrontInsurance)]] : []), ['financed', money(r.financed), 'sum'],
     ['payment', money(r.payment)], ['interest', money(r.leaseInterest)], ['residual', money(r.residual)],
   ].map(([k, v, cls]) => `<tr class="${cls ?? ''}"><th scope="row">${o[k]}</th><td>${v}</td></tr>`).join('');
   return [o.title, `<table class="plain"><tbody>${lines}<tr><th scope="row">${o.fbt}</th><td>${percent(r.fbtRule.rate)}%</td></tr></tbody></table><p class="note">${fill(o.rules[r.fbtRule.rule], LIMITS)}</p>`];
@@ -204,14 +271,116 @@ function workings(r, t) {
 
 function mini(r, t, per) {
   const o = t.out.mini;
-  const saved = r.savedAYear.vsLoan;
-  return `<span>${fill(o.drop, { amount: money(payLines(r).less), per })}</span> <span>${fill(Math.round(saved) >= 0 ? o.ahead : o.behind, { amount: money(Math.abs(saved)) })}</span>`;
+  const { term, gap, ahead, label } = comparison(r, t);
+  const change = ahead ? t.ui.plus : t.ui.minus;
+  return `<span>${fill(o.drop, { amount: money(payLines(r).less), per })}</span> <span>${term} · ${label} · ${change} ${money(Math.abs(gap))}</span>`;
 }
 
 // The assumptions that move the result most, so that nobody has to open the panel to see them.
-const assumed = (r, t) => fill(r.quote ? t.out.assumed.quoted : t.out.assumed.usual, {
-  rate: r.input.rate, km: r.input.km.toLocaleString('en-AU'), insurance: money(r.input.insurance),
+const assumed = (r, t) => fill(t.out.assumed, {
+  road: money(r.input.onRoad), rego: money(r.input.rego), service: money(r.input.service),
 });
+
+const basis = (r, u) => r.input.valuation === 'future' ? u.d.future : u.pv;
+
+function benchmark(r, t, sample) {
+  const { ui: u } = t;
+  const d = u.d;
+  const { count: n, width, low, high, middle, rank, below } = sample;
+  const at = x => Math.max(0, Math.min(100, x / Math.max(16, r.input.rate + 1, high + 2) * 100));
+  const source = fill(width ? d.marketHint : d.marketFallback, {
+    n, width, base: money(r.baseValue), term: count(t.years, r.input.years),
+  });
+  const rate = +r.input.rate.toFixed(2);
+  return `<div class="check-heading"><h3>${d.marketTitle}</h3><a href="https://novatedlease.guide/tools/quote-lookup/" target="_blank" rel="noreferrer">novatedlease.guide ↗</a></div>
+    <p class="note">${source}${width === 20 ? ' ' + d.wider : ''}</p>
+    <div class="bench-line" aria-hidden="true"><i style="left:${at(low)}%;width:${at(high)-at(low)}%"></i>
+      <b style="left:${at(middle)}%"></b><em style="left:${at(rate)}%"></em></div>
+    <div class="facts"><span>${d.marketRange}<strong>${low}–${high}%</strong></span>
+    <span>${d.median}<strong>${middle}%</strong></span><span>${d.me}<strong>${rate}%</strong></span></div>
+    <div class="sample-note"><b>${fill(d.rank, { n: below, pct: rank })}</b><small>${d.source}</small></div>`;
+}
+
+function negotiation(r, t, sample, thresholds) {
+  const u = t.ui, d = u.d;
+  const target = r.input.targetRate ?? sample.middle;
+  const test = atRate(r, target);
+  const diff = Math.round(r.totals.novated - test.totals.novated);
+  const cells = ['cash', 'loan'].map(key => {
+    const value = thresholds[key];
+    return `<div>${u[key]}<strong>${value}</strong></div>`;
+  }).join('');
+  const message = test.flags.unaffordable ? t.out.terms.tooMuch : fill(diff > 0 ? d.negSave : diff < 0 ? d.negCost : d.negEqual, { rate: target, sum: money(Math.abs(diff)) });
+  return `<p class="offer ${diff < 0 ? 'negative' : ''}">${message}</p>
+    <h4>${d.cap}</h4><div class="caps">${cells}</div><small>${d.capNote}</small>`;
+}
+
+function impact(r, t) {
+  const d = t.ui.d;
+  const gap = comparison(r, t).gap;
+  const messages = [];
+  if (r.input.carType === 'ev' && r.input.charging !== 'budget') {
+    messages.push(fill(d.powerOutput, { budget: money(r.energy), real: money(r.actual), gap: signed(r.chargeGap) }));
+  }
+  if (r.input.extras) messages.push(fill(d.feeInfo, { sum: money(r.input.extras) }));
+  if (r.input.firstIns) messages.push(fill(d.feeOn, { sum: money(r.upfrontInsurance) }));
+  if (Math.abs(r.adjustment) >= 1) messages.push(fill(r.adjustment > 0 ? d.feeOff : d.feeShort, { sum: money(Math.abs(r.adjustment)) }));
+  if (Math.abs(gap) < 500) messages.push(d.close);
+  const sg = `<div class="facts cash-split">
+    <span>${d.cashOnly}<strong>${signed(gap + r.superCost)}</strong></span>
+    <span>${d.sg}<strong>${money(-r.superCost)}</strong></span>
+    <span>${d.net}<strong>${signed(gap)}</strong></span></div>`;
+  return sg + (r.superCost ? `<small>${d.sgHelp}</small>` : '') +
+    messages.map(x => `<p class="caution">${x}</p>`).join('');
+}
+
+function offsetChart(r, t) {
+  if (!r.input.earnRate) return '';
+  const points = offsetSeries(r);
+  const min = Math.min(...points), range = Math.max(...points) - min || 1;
+  const coords = points.map((v, n) => [8 + n * 464 / (points.length - 1), 84 - (v - min) / range * 76]);
+  return `<div class="sample-note"><b>${t.ui.d.curve}</b><b>${signed(points.at(-1))}</b></div>
+    <svg aria-hidden="true" viewBox="0 0 480 94"><path d="M8 ${coords[0][1]} H472" stroke="#d3e0ed"/>
+      <polyline fill="none" stroke="#197e80" stroke-width="3" points="${coords.join(' ')}"/>
+      ${coords.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#197e80"/>`).join('')}</svg>
+    <div class="axis">${points.map((x,n) => `<span>${n ? count(t.years,n) : '0'}<b>${money(x)}</b></span>`).join('')}</div>
+    <small>${t.ui.d.curveHint}</small>`;
+}
+
+function keepPanel(r, t) {
+  const i = r.input, u = t.ui, d = u.d;
+  if (!i.keepCar) return '';
+  const heading = `<h3>${d.ownership} · ${count(t.years,i.years)}${i.earnRate ? ' · '+basis(r,u) : ''}</h3>`;
+  if (i.newEnd === undefined || i.oldEnd === undefined) return heading + `<a href="#oldEnd">${d.needSales}</a>`;
+  const rows = Object.entries(ownership(r)).map(([key,value]) => ({
+    label: key === 'keep' ? d.keep : fill(t.out.totals[key], {loanRate:i.loanRate}), value,
+  })).sort((a,b) => a.value-b.value);
+  rows[0].kind = 'best';
+  rows[0].label += ' · ' + u.cheapest;
+  return heading + bars(rows) + `<p class="note">${d.keepNote}</p>`;
+}
+
+function checkPanel(r, t, checks) {
+  const u = t.ui;
+  const cell = (n, flip = false) => {
+    const label = n ? fill(n > 0 ? u.gain : u.loss, { sum: money(Math.abs(n)) }) : u.equal;
+    return `<td class="${n < 0 ? 'loss' : 'gain'}">${label}${flip ? `<small>${u.reverses}</small>` : ''}</td>`;
+  };
+  const bases = ['loan', 'cash'];
+  const current = bases.map(key => cell(Math.round(r.totals[key] - r.totals.novated))).join('');
+  const rows = checks.map(({ key, enabled, values, flips, unaffordable }) => {
+    const cells = unaffordable ? `<td colspan="2">${t.out.terms.tooMuch}</td>`
+      : bases.map(k => cell(values[k], flips.includes(k))).join('');
+    return `<tr><th scope="row">${u[key][enabled]}</th>${cells}</tr>`;
+  }).join('');
+  const flips = checks.some(x => x.flips.length && !x.unaffordable);
+  const intro = fill(u.checkIntro, { term: count(t.years, r.input.years) });
+  return `<div class="check-heading"><h3>${u.checks}</h3><a href="#employer-settings">${u.review}</a></div>
+    <p class="note">${intro}${r.input.earnRate ? ' · ' + basis(r, u) : ''}</p>
+    <table><thead><tr><th scope="col">${u.scenario}</th><th scope="col">${u.loan}</th><th scope="col">${u.cash}</th></tr></thead>
+    <tbody><tr><th scope="row">${u.current}</th>${current}</tr>${rows}</tbody></table>
+    ${flips ? `<p class="alert">${u.verify}</p>` : ''}<p class="note">${u.checkNote}</p>`;
+}
 
 // The parts under a heading that opens and closes. Each gives its title and what is under it.
 const FOLDS = { bills, parts, totals, terms: termTable, end, leave, other, workings };
@@ -219,12 +388,47 @@ const FOLDS = { bills, parts, totals, terms: termTable, end, leave, other, worki
 // Every part of the results, by the name of the element it goes in.
 export function results(r, t) {
   const per = t.per[r.input.payPeriods];
+  const quotePer = t.per[r.input.quoteUnit === 'rental' ? 12 : r.input.quoteUnit];
+  if (r.input.hasQuote && !r.quote) {
+    const message = quote(r, t, quotePer);
+    return { quote: message, rated: rated(r, t, quotePer), mini: r.input.quotePayment === undefined ? t.ui.update : t.ui.quoteInvalid,
+      notices: message, assumed: '' };
+  }
   if (r.flags.unaffordable) {
     const why = t.out.notices.unaffordable;
     return { notices: `<p class="bad">${why}</p>`, mini: `<span>${why}</span>`, assumed: assumed(r, t) };
   }
-  const quotePer = r.input.quoteCount === undefined ? per : t.per[12]; // what the payment on the quote is for
+  const point = cashBreakEven(r);
+  const plan = budget(r);
+  const sample = market(r);
+  const d = t.ui.d;
+  const lite = t.ui.lite;
+  const checks = policyChecks(r);
+  const cache = new Map();
+  const thresholds = {};
+  for (const key of ['cash', 'loan']) {
+    const c = ceiling(r, key, cache);
+    thresholds[key] = c.kind === 'cross' ? c.rate + '%' : c.kind === 'step' ? c.rate + '% · ' + d.step : d[c.kind];
+  }
+  const selected = r.input.comparison;
+  const flip = checks.some(x => !x.unaffordable && x.flips.length);
   const out = {
+    threshold: `<span>${selected === 'cash' ? lite.thresholdCash : lite.thresholdLoan}</span><strong>${thresholds[selected]}</strong>`,
+    warning: flip ? `${lite.flip} · <a href="#r-checks">${lite.policyLink}</a>` : '',
+    nearby: fill(sample.width ? lite.median : lite.termMedian, { rate: sample.middle }),
+    bench: benchmark(r, t, sample),
+    negotiation: negotiation(r, t, sample, thresholds),
+    ownership: keepPanel(r, t),
+    curve: offsetChart(r, t),
+    impact: impact(r, t),
+    payment: fill(d.repayment, { pay: money(r.loanInstalment), fee: money(r.input.loanFee), interest: money(r.loanInterest) }),
+    power: fill(d.powerOutput, { budget: money(r.energy), real: money(r.actual), gap: signed(r.chargeGap) }),
+    checks: checkPanel(r, t, checks),
+    interest: rateImpact(r, t),
+    projection: projection(r, t),
+    budget: fill(plan.due ? t.ui.cashFlow : t.ui.cashBasic, { per, sum: money(plan.total), due: money(plan.due) }) + (r.chargeGap > 0 ? ' ' + d.powerBuffer : ''),
+    balance: point === null ? fill(t.ui.baseline, { rate: r.input.earnRate })
+      : fill(t.ui.balance, { rate: point.toFixed(2) }),
     lead: lead(r, t, per), quote: quote(r, t, quotePer), rated: rated(r, t, quotePer), notices: notices(r, t), slip: payslip(r, t),
     mini: mini(r, t, per), assumed: assumed(r, t),
   };

@@ -1,13 +1,16 @@
 import {
-  TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, MOST_DEFERRED, DEFAULTS, DIV293, LIKELY_RATES, QUOTES, RUNNING,
+  CHILD_INCREMENT, FIRST_BAND_CUT, TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, MOST_DEFERRED, DEFAULTS, DIV293, LIKELY_RATES, TERM_QUOTES, RUNNING,
 } from './rules.mjs';
 import { RANGES } from './fields.mjs';
 
-export function incomeTax(taxable) {
+export function incomeTax(taxable, yearEnding = 2027) {
   const b = TAX_BRACKETS.find((x) => taxable > x.over);
   const gross = b ? b.base + (taxable - b.over) * b.rate : 0;
-  return Math.max(0, gross - lowIncomeOffset(taxable));
+  // The first taxable band drops from 15% to 14% on 1 July 2027.
+  const cut = yearEnding >= FIRST_BAND_CUT.from
+    ? Math.max(0, Math.min(TAX_BRACKETS.at(-2).over, taxable) - TAX_BRACKETS.at(-1).over) * FIRST_BAND_CUT.rate : 0;
+  return Math.max(0, gross - cut - lowIncomeOffset(taxable));
 }
 
 export function lowIncomeOffset(taxable) {
@@ -21,7 +24,7 @@ export function medicareLevy(taxable) {
   return Math.min(taxable * MEDICARE.rate, phased);
 }
 
-const taxAndLevy = (taxable) => incomeTax(taxable) + medicareLevy(taxable);
+const taxAndLevy = (taxable, year) => incomeTax(taxable, year) + medicareLevy(taxable);
 
 // Division 293 tax: 15% of the before-tax super contributions that sit above the line once they
 // are stacked on top of income.
@@ -35,28 +38,36 @@ export function helpRepayment(repaymentIncome) {
   return b.flat ? repaymentIncome * b.flat : b.base + (repaymentIncome - b.over) * b.rate;
 }
 
-// Worked out on taxable income plus reportable fringe benefits, for a single person.
-export function surcharge(taxable, reportable) {
+// The household determines the tier. Charge only this employee's own income.
+function tiers(i) {
+  if (!i.family) return SURCHARGE;
+  const extra = CHILD_INCREMENT * Math.max(0, i.children - 1);
+  return SURCHARGE.map(({ over, rate }) => ({ over: 2 * over + extra, rate }));
+}
+
+export function surcharge(taxable, reportable, i = {}) {
   const income = taxable + reportable;
-  const b = SURCHARGE.find((x) => income > x.over);
+  if (i.family && income <= MEDICARE.lowIncome) return 0;
+  const combined = income + (i.family ? i.partner : 0);
+  const b = tiers(i).find((x) => combined > x.over);
   return b ? income * b.rate : 0;
 }
 
-// Payment at the start of each month after the deferral, with the residual at the end.
-export function leasePayment(financed, residual, months, yearlyRate, deferred = DEFERRED_MONTHS) {
+// Payment in advance (lag 0) or arrears (lag 1), residual at the end.
+export function leasePayment(financed, residual, months, yearlyRate, deferred = DEFERRED_MONTHS, lag = 0) {
   const r = yearlyRate / 100 / 12;
   let factor = 0;
-  for (let k = deferred; k < months; k++) factor += (1 + r) ** -k;
+  for (let k = deferred; k < months; k++) factor += (1 + r) ** -(k + lag);
   return (financed - residual * (1 + r) ** -months) / factor;
 }
 
 // The yearly rate that a quoted payment works out at, or NaN when none fits. The payment goes up
 // with the rate, so halving the range closes in on it. An interest-free quote is 0%, and so is one
 // that falls short of it by no more than `slack`, which is what rounding the quote can take off.
-export function impliedRate(financed, residual, months, payment, slack = 0, deferred = DEFERRED_MONTHS) {
+export function impliedRate(financed, residual, months, payment, slack = 0, deferred = DEFERRED_MONTHS, lag = 0) {
   let [low, high] = [0, RANGES.rate[1]];
-  const tooLow = (rate) => leasePayment(financed, residual, months, rate, deferred) < payment;
-  if (leasePayment(financed, residual, months, low, deferred) > payment + slack || tooLow(high)) return NaN;
+  const tooLow = (rate) => leasePayment(financed, residual, months, rate, deferred, lag) < payment;
+  if (leasePayment(financed, residual, months, low, deferred, lag) > payment + slack || tooLow(high)) return NaN;
   for (let k = 0; k < 40; k++) {
     const middle = (low + high) / 2;
     if (tooLow(middle)) low = middle; else high = middle;
@@ -66,16 +77,16 @@ export function impliedRate(financed, residual, months, payment, slack = 0, defe
 
 // What is still owed on the lease after `elapsed` months if no interest is charged for the time
 // after that, before GST and any fee.
-export function leaseBalance(payment, residual, months, yearlyRate, elapsed, deferred = DEFERRED_MONTHS) {
+export function leaseBalance(payment, residual, months, yearlyRate, elapsed, deferred = DEFERRED_MONTHS, lag = 0) {
   const r = yearlyRate / 100 / 12;
   let owed = residual * (1 + r) ** -(months - elapsed);
-  for (let k = Math.max(elapsed, deferred); k < months; k++) owed += payment * (1 + r) ** -(k - elapsed);
+  for (let k = Math.max(elapsed, deferred); k < months; k++) owed += payment * (1 + r) ** -(k + lag - elapsed);
   return owed;
 }
 
 export function loanPayment(principal, months, yearlyRate) {
   const r = yearlyRate / 100 / 12;
-  return r ? (principal * r) / (1 - (1 + r) ** -months) : principal / months;
+  return principal / annuity(months, r);
 }
 
 // The share of the car's value that counts as a taxable benefit each year, and why.
@@ -97,7 +108,7 @@ export function luxuryAdjustment(financed, residual, months, carLimit = CAR_LIMI
 
 // On-road costs are a guess until the visitor types them, and the electric car exemption turns on
 // the price without them. Within this much of the threshold, the guess could decide the answer.
-const NEAR_LIMIT = 3000;
+export const NEAR_LIMIT = 3000;
 
 // The GST in the price that the finance company claims back.
 const gstOnCar = (i) => Math.min(i.price - i.onRoad, CAR_LIMIT) / 11;
@@ -106,13 +117,28 @@ const gstOnCar = (i) => Math.min(i.price - i.onRoad, CAR_LIMIT) / 11;
 export function withDefaults(given) {
   const input = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined));
   const i = { ...DEFAULTS, ...RUNNING[input.carType ?? DEFAULTS.carType], ...input };
+  // A rate from an older link or an explicit model input is a fixed rate.
+  i.rateMode = input.rateMode ?? (input.rate === undefined ? 'auto' : 'manual');
+  if (i.rateMode === 'auto' || input.rate === undefined) i.rate = TERM_QUOTES[i.years].middle;
+  // Old shared links had no unit. Counted rentals were monthly, budgets followed pay.
+  i.quoteUnit ??= input.quoteCount === undefined ? String(i.payPeriods) : 'rental';
   i.onRoadGuessed = input.onRoad === undefined;
-  i.onRoad = Math.min(i.price, input.onRoad ?? Math.round((i.price * i.onRoadShare) / 100) * 100);
+  i.onRoad = input.onRoad ?? Math.round((i.price * i.onRoadShare) / 100) * 100;
   i.quoteResidual = input.quoteResidual ?? Math.round((i.price - gstOnCar(i)) * RESIDUAL[i.years] * (1 + GST));
   return i;
 }
 
-export function compute(input) {
+function packageSplit(cost, base, rate) {
+  const taxableValue = base * rate;
+  const postTax = Math.min(taxableValue, cost * (1 + GST));
+  const fbt = (taxableValue - postTax) * FBT.grossUpType1 * FBT.rate;
+  const preTax = cost - postTax / (1 + GST) + fbt;
+  const benefit = Math.max(0, base * FBT.statutory - postTax);
+  return { preTax, postTax, fbt, benefit };
+}
+
+// Scenario overrides preserve the principal, timing and residual of an actual quote.
+export function compute(input, { scenarioRate } = {}) {
   const i = withDefaults(input);
   const months = i.years * 12;
   const exGst = (x) => x / (1 + GST);
@@ -120,12 +146,18 @@ export function compute(input) {
   const packaged = (x) => (i.gstPassedOn ? exGst(x) : x);
 
   // The car and the finance.
+  if (i.onRoad >= i.price) throw new RangeError('onRoad');
   const baseValue = i.price - i.onRoad;
   const gstCredit = gstOnCar(i);
   const cost = i.price - gstCredit;
-  const financed = cost + i.setupFee;
-  // A quote that lists its monthly payments says how many there are, and the months without one come
-  // first. Its payment is then for a month, however often the visitor is paid.
+  const credit = i.gstPassedOn;
+  const cover = i.insurance - (credit ? i.insuranceGST ?? i.insurance / 11 : 0);
+  const upfrontInsurance = i.firstIns ? cover : 0;
+  const estimated = cost + i.setupFee + i.extras + upfrontInsurance;
+  const financed = i.hasQuote ? i.quotePrincipal ?? estimated : estimated;
+  const adjustment = financed - estimated;
+  const lag = Number(i.hasQuote && i.timing === 'arrears');
+  // Count sets timing, independently of the amount unit.
   const counted = i.hasQuote && i.quoteCount !== undefined;
   const countOdd = counted && (i.quoteCount > months || months - i.quoteCount > MOST_DEFERRED);
   const deferred = counted && !countOdd ? months - i.quoteCount : DEFERRED_MONTHS;
@@ -139,24 +171,29 @@ export function compute(input) {
   const residual = i.hasQuote && !residualOdd ? exGst(i.quoteResidual) : smallest;
   const typed = i.hasQuote && !residualOdd && !countOdd && i.quotePayment !== undefined;
   // A quote may be rounded to the dollar, which moves each pay by up to 50 cents.
-  const perMonth = counted ? 1 : (i.payPeriods * i.years) / payments;
-  const quotedRate = typed ? impliedRate(financed, residual, months, i.quotePayment * perMonth, 0.5 * perMonth, deferred) : NaN;
-  const quoted = !Number.isNaN(quotedRate);
+  const perMonth = i.quoteUnit === 'rental' ? 1 : (Number(i.quoteUnit) * i.years) / payments;
+  const quotedRate = typeof scenarioRate === 'number' ? scenarioRate : typed ? impliedRate(financed, residual, months, i.quotePayment * perMonth, 0.5 * perMonth, deferred, lag) : NaN;
+  const quoted = typed && !Number.isNaN(quotedRate);
   if (quoted) i.rate = quotedRate;
-  const payment = leasePayment(financed, residual, months, i.rate, deferred);
+  if (typeof scenarioRate === 'number') i.rate = scenarioRate;
+  const payment = leasePayment(financed, residual, months, i.rate, deferred, lag);
   const rentals = payment * payments;
   const gstKept = i.gstPassedOn ? 0 : rentals * GST;
 
-  // Running costs a year. The first year's rego is already in the drive-away price, rego has no
-  // GST, and home charging at the ATO rate has none to claim either.
+  // Registration includes CTP. Both are paid for year one in the drive-away price.
   const energy = (i.km * i.energy) / 100;
-  const rego = (i.rego * (i.years - 1)) / i.years;
-  const runningRetail = energy + rego + i.insurance + i.service;
+  const unitCost = ((100 - i.publicShare - i.solarShare) * i.homePrice
+    + i.publicShare * i.publicPrice + i.solarShare * i.solarPrice) / 10000;
+  const actual = i.carType !== 'ev' || i.charging === 'budget' ? energy
+    : i.charging === 'mix' ? i.km / 100 * i.power * unitCost : i.actualEnergy;
+  const chargeGap = actual - energy;
+  const renewals = (i.years - 1) / i.years;
+  const runningRetail = actual + i.rego * renewals + i.insurance + i.service;
   const bills = {
     lease: (rentals + gstKept) / i.years,
     energy: i.carType === 'ev' ? energy : packaged(energy),
-    rego,
-    insurance: packaged(i.insurance),
+    rego: (i.rego - (credit ? i.regoGST + i.ctpGST : 0)) * renewals,
+    insurance: cover - upfrontInsurance / i.years,
     service: packaged(i.service),
     admin: i.adminFee,
   };
@@ -169,17 +206,18 @@ export function compute(input) {
   // left on the rest. The employer may elect the operating cost method for that car and year
   // (FBTAA s 10), where the taxable value is the cost itself and nothing is left. That is the
   // employer's choice to make, so the sum stays with the statutory formula and the page says so.
-  const fbtRule = statutoryRate(i.carType, baseValue, i.signing);
-  const taxableValue = baseValue * fbtRule.rate;
-  const postTax = Math.min(taxableValue, packageCost * (1 + GST));
-  const fbt = (taxableValue - postTax) * FBT.grossUpType1 * FBT.rate;
-  const preTax = packageCost - exGst(postTax) + fbt;
+  const usedEV = i.carType === 'ev' && i.vehicle === 'used';
+  const excluded = usedEV && (i.firstUse === 'before' || i.lctHistory === 'yes');
+  const uncertain = usedEV && !excluded && (i.firstUse === 'unknown' || i.lctHistory === 'unknown');
+  const normal = statutoryRate(i.carType, baseValue, i.signing);
+  const fbtRule = (excluded || uncertain) && normal.rule !== 'ev-over-limit'
+    ? { rate: FBT.statutory, rule: uncertain ? 'ev-unknown' : 'ev-ineligible' } : normal;
+  const { preTax, postTax, fbt, benefit } = packageSplit(packageCost, baseValue, fbtRule.rate);
   bills.fbt = fbt;
   bills.gstPostTax = postTax - exGst(postTax);
 
   // Tax. The reportable amount always uses the full 20%, even when no FBT is payable.
   const taxable = Math.max(0, i.salary - preTax);
-  const benefit = Math.max(0, baseValue * FBT.statutory - postTax);
   const reportable = benefit > FBT.reportableOver ? benefit * FBT.grossUpType2 : 0;
   const taxBefore = taxAndLevy(i.salary);
   const taxAfter = taxAndLevy(taxable);
@@ -189,42 +227,45 @@ export function compute(input) {
 
   // Payroll works out HELP on taxable pay alone. The reportable amount is added at tax time,
   // and so is the Medicare levy surcharge.
-  const helpBefore = i.help ? helpRepayment(i.salary) : 0;
-  const helpWithheld = i.help ? helpRepayment(taxable) : 0;
-  const helpAfter = i.help ? helpRepayment(taxable + reportable) : 0;
-  const surchargeBefore = i.hospitalCover ? 0 : surcharge(i.salary, 0);
-  const surchargeAfter = i.hospitalCover ? 0 : surcharge(taxable, reportable);
+  const debt = i.help ? i.helpBalance ?? Infinity : 0;
+  const helpBefore = Math.min(debt, helpRepayment(i.salary));
+  const helpWithheld = Math.min(debt, helpRepayment(taxable));
+  const helpAfter = Math.min(debt, helpRepayment(taxable + reportable));
+  const surchargeBefore = i.hospitalCover ? 0 : surcharge(i.salary, 0, i);
+  const surchargeAfter = i.hospitalCover ? 0 : surcharge(taxable, reportable, i);
   const surchargeExtra = surchargeAfter - surchargeBefore;
 
   // Totals over the term, each ending with the car owned outright. A bigger HELP repayment
   // clears the visitor's own debt sooner, so it is cash out but not a cost.
   const residualWithGst = residual * (1 + GST);
-  const novatedYearly = preTax - taxSaved + postTax + surchargeExtra + (i.superOnReduced ? superLost : 0);
-  const loanMonthly = loanPayment(i.price, months, i.loanRate);
+  const novatedYearly = preTax - taxSaved + postTax + chargeGap + surchargeExtra + (i.superOnReduced ? superLost : 0);
+  const loanInstalment = (i.price - i.deposit) / annuity(i.years * i.loanPeriods, i.loanRate / (100 * i.loanPeriods));
+  const loanMonthly = loanInstalment * i.loanPeriods / 12 + i.loanFee;
   const plain = {
     novated: novatedYearly * i.years + residualWithGst,
-    loan: loanMonthly * months + runningRetail * i.years,
+    loan: i.deposit + loanMonthly * months + runningRetail * i.years,
   };
   // Money that is paid later can earn something in the meantime: in an offset account, the home
   // loan rate. So each total is what would have to be set aside today, earning that rate, to meet
   // its payments. Cash pays for the car on day one, the others month by month, and the residual
   // falls due on the last day. With no rate these are the plain sums.
-  const e = i.earnRate / 100 / 12;
-  const today = (monthly) => (e ? (monthly * (1 - (1 + e) ** -months)) / e : monthly * months);
-  const novated = today(novatedYearly / 12) + residualWithGst * (1 + e) ** -months;
-  const loan = today(loanMonthly + runningRetail / 12);
-  const cash = i.price + today(runningRetail / 12);
+  const { novated, loan, cash } = presentCosts(i, novatedYearly, residualWithGst, loanMonthly, runningRetail);
 
   // The same difference, item by item and per year. The items add up to (loan - novated) / years.
   const leaseInterest = rentals + residual - financed;
-  const loanInterest = loanMonthly * months - i.price;
+  // Same principal, residual and payment schedule, changing only the nominal rate.
+  const rateDifference = rentals - leasePayment(financed, residual, months, TERM_QUOTES[i.years].middle, deferred, lag) * payments;
+  const loanInterest = loanInstalment * i.loanPeriods * i.years - (i.price - i.deposit);
+  const loanCharges = loanInterest + i.loanFee * months;
   const breakdown = {
     taxSaved,
     gstCar: gstCredit / i.years,
-    gstRunning: runningRetail - runningPackaged,
+    gstRunning: runningRetail - runningPackaged - chargeGap - upfrontInsurance / i.years,
     gstKept: -gstKept / i.years,
     gstResidual: (-residual * GST) / i.years,
     gstPostTax: -bills.gstPostTax,
+    adjustment: -(adjustment + i.extras) / i.years,
+    loanFees: i.loanFee * 12,
     fees: -(i.setupFee / i.years + i.adminFee),
     interest: (loanInterest - leaseInterest) / i.years,
     earned: (loan - plain.loan - (novated - plain.novated)) / i.years,
@@ -243,7 +284,8 @@ export function compute(input) {
   // The surcharge and the private health rebate go by steps of income, and the reportable amount
   // can lift the visitor over one. The highest step crossed, if any.
   const incomeAfter = taxable + reportable;
-  const step = SURCHARGE.map((x) => x.over).find((over) => i.salary <= over && incomeAfter > over) ?? 0;
+  const partner = i.family ? i.partner : 0;
+  const step = tiers(i).map((x) => x.over).find((over) => i.salary + partner <= over && incomeAfter + partner > over) ?? 0;
   const luxuryGap = LCT_FUEL_EFFICIENT - baseValue;
   const takeHomeBefore = i.salary - taxBefore - helpBefore;
   const payslip = {
@@ -252,8 +294,9 @@ export function compute(input) {
   };
 
   return {
-    input: i,
-    baseValue, gstCredit, financed, residual, residualWithGst, payment, rentals, leaseInterest,
+    input: i, novatedYearly, rateDifference, loanCharges, loanInstalment, actual, energy, chargeGap, upfrontInsurance,
+    superCost: i.superOnReduced ? yearlyValue(i, superLost) : 0,
+    baseValue, gstCredit, adjustment, financed, residual, residualWithGst, payment, rentals, leaseInterest,
     runningRetail, runningPackaged, packageCost, bills,
     fbtRule, preTax, postTax, fbt, taxable, reportable,
     taxSaved,
@@ -266,8 +309,8 @@ export function compute(input) {
     breakdown,
     superLost,
     div293: { before: div293Before, after: div293After, change: div293After - div293Before },
-    // How much more the lease payments come to than at the middle rate of the survey.
-    quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle, deferred) * payments } : null,
+    // Difference from the median quote for the same term.
+    quote: quoted ? { rate: quotedRate, extra: rateDifference } : null,
     luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,
     incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP, after: incomeAfter, step },
     luxuryGap,
@@ -281,11 +324,12 @@ export function compute(input) {
         return {
           year: k + 1,
           full: (payment * (months - Math.max(elapsed, deferred)) + residual) * (1 + GST),
-          least: leaseBalance(payment, residual, months, i.rate, elapsed, deferred) * (1 + GST),
+          least: leaseBalance(payment, residual, months, i.rate, elapsed, deferred, lag) * (1 + GST),
         };
       }),
     },
     flags: {
+      uncertain: fbtRule.rule === 'ev-unknown',
       residualOdd,
       countOdd,
       quoteOdd: typed && !quoted,
@@ -310,7 +354,7 @@ export function compute(input) {
 // new period, unless it was an unlikely quote for the old one and is a likely one for the new one
 // as it stands: then it was typed for the new period already.
 export function repeatPayment(input, payPeriods) {
-  if (input.quoteCount !== undefined) return input.quotePayment; // a monthly payment, whatever the pay
+  if (input.quoteUnit !== undefined || input.quoteCount !== undefined) return input.quotePayment; // a monthly payment, whatever the pay
   const likely = (periods) => {
     const { quote } = compute({ ...input, hasQuote: true, payPeriods: periods });
     return quote !== null && quote.rate >= LIKELY_RATES[0] && quote.rate <= LIKELY_RATES[1];
@@ -321,8 +365,31 @@ export function repeatPayment(input, payPeriods) {
 
 // The same car and salary over each lease length. A quote covers its own length only, so the
 // others take its rate and the smallest residual allowed.
-export const terms = (input) => Object.keys(RESIDUAL).map(Number)
-  .map((years) => compute({ ...input, years, hasQuote: input.hasQuote && years === input.years }));
+export function terms(input) {
+  const selected = compute(input);
+  const i = selected.input;
+  return Object.keys(RESIDUAL).map(Number).map(years => {
+    if (years === i.years) return selected;
+    return compute({ ...i, years, hasQuote: false, rateMode: selected.quote ? 'manual' : i.rateMode });
+  });
+}
+
+// What happens if HR confirms a different policy? Change only one input per row.
+// Reuse the same costs and discounting as the headline, including the user's quote.
+export function policyChecks(r) {
+  const gaps = x => ({
+    loan: Math.round(x.totals.loan - x.totals.novated),
+    cash: Math.round(x.totals.cash - x.totals.novated),
+  });
+  const current = gaps(r);
+  return ['superOnReduced', 'gstPassedOn'].map(key => {
+    const enabled = !r.input[key];
+    const alt = compute({ ...r.input, [key]: enabled });
+    const values = gaps(alt);
+    const flips = ['loan', 'cash'].filter(k => current[k] * values[k] < 0);
+    return { key, enabled, values, flips, unaffordable: alt.flags.unaffordable };
+  });
+}
 
 // One pay, in whole dollars. The nets are added up from the rounded lines, so that what the
 // visitor sees on the payslip always sums.
@@ -348,4 +415,117 @@ export function roundTogether(amounts, total) {
     gap -= Math.sign(gap);
   }
   return out;
+}
+
+// Stable near zero as well as at the normal range of interest rates.
+function annuity(months, rate) {
+  return rate ? -Math.expm1(-months * Math.log1p(rate)) / rate : months;
+}
+
+export function factorAtEnd(i) {
+  return (1 + i.earnRate / 1200) ** (12 * i.years);
+}
+
+function yearlyValue(i, annual) {
+  return annual / 12 * annuity(i.years * 12, i.earnRate / 1200) * (i.valuation === 'future' ? factorAtEnd(i) : 1);
+}
+
+function presentCosts(i, yearly, residual, monthlyLoan, running) {
+  const growth = factorAtEnd(i);
+  const basis = i.valuation === 'future' ? growth : 1;
+  const perPeriod = Math.expm1(Math.log1p(i.earnRate / 1200) * 12 / i.loanPeriods);
+  const payment = (monthlyLoan - i.loanFee) * 12 / i.loanPeriods;
+  const loanPV = i.deposit + payment * annuity(i.years * i.loanPeriods, perPeriod);
+  return {
+    novated: yearlyValue(i, yearly) + residual * basis / growth,
+    loan: loanPV * basis + yearlyValue(i, running + i.loanFee * 12),
+    cash: i.price * basis + yearlyValue(i, running),
+  };
+}
+
+// Compare vehicles on the same time basis, including what is owned at either end.
+// Keeping a debt-free car ties up the cash that selling it today would release.
+export function ownership(r) {
+  const i = r.input;
+  const end = factorAtEnd(i);
+  const basis = i.valuation === 'future' ? end : 1;
+  const newSale = i.newEnd * basis / end;
+  return {
+    novated: r.totals.novated - newSale, loan: r.totals.loan - newSale,
+    cash: r.totals.cash - newSale,
+    keep: (i.oldValue - i.oldEnd / end) * basis + yearlyValue(i, i.oldRun),
+  };
+}
+
+export function cashBreakEven(r) {
+  const gap = (earnRate) => {
+    const c = presentCosts({ ...r.input, earnRate }, r.novatedYearly, r.residualWithGst, r.loanMonthly, r.runningRetail);
+    return c.cash - c.novated;
+  };
+  let [low, high] = RANGES.earnRate;
+  if (gap(low) > 0 || gap(high) < 0) return null;
+  for (let j = 0; j < 35; j++) {
+    const mid = (high + low) / 2;
+    if (gap(mid) < 0) low = mid; else high = mid;
+  }
+  return high;
+}
+
+export function budget(r) {
+  const { payPeriods, years } = r.input;
+  const reserve = Math.ceil(r.residualWithGst / (years * payPeriods));
+  const due = Math.ceil(Math.max(0, r.taxTime.total) / payPeriods);
+  const charging = Math.ceil(Math.max(0, r.chargeGap) / payPeriods);
+  return { reserve, due, total: payLines(r).less + reserve + due + charging };
+}
+
+// Optional dated projection. Allocate annualised package costs by lease anniversaries,
+// statutory values by FBT year and taxable pay by financial year. The reportable benefit
+// for the year ending in March belongs to the tax return ending that June, even after exit.
+export function project(r) {
+  const i = r.input;
+  if (!i.start) return [];
+  const start = +new Date(i.start);
+  const first = new Date(start);
+  const year = first.getUTCFullYear();
+  const anniversary = (n) => Math.min(Date.UTC(year + n, first.getUTCMonth(), first.getUTCDate()),
+    Date.UTC(year + n, first.getUTCMonth() + 1, 0));
+  const july = (y) => Date.UTC(y, 6, 1);
+  const april = (y) => Date.UTC(y, 3, 1);
+  const end = anniversary(i.years);
+  const rows = new Map();
+  const row = (y) => {
+    if (!rows.has(y)) rows.set(y, { year: y, pre: 0, post: 0, benefit: 0, electric: 0 });
+    return rows.get(y);
+  };
+  for (let date = start, n = 0; date < end;) {
+    const y = new Date(date).getUTCFullYear();
+    const fy = date < july(y) ? y : y + 1;
+    const fbtYear = date < april(y) ? y : y + 1;
+    if (date === anniversary(n + 1)) n++;
+    const next = Math.min(july(fy), april(fbtYear), anniversary(n + 1));
+    const price = r.baseValue * (april(fbtYear - 1) >= anniversary(4) ? 2 / 3 : 1);
+    const cost = r.packageCost * (next - date) / (anniversary(n + 1) - anniversary(n));
+    const base = price * (next - date) / (april(fbtYear) - april(fbtYear - 1));
+    const split = packageSplit(cost, base, r.fbtRule.rate);
+    row(fy).electric += r.chargeGap * (next - date) / (anniversary(n + 1) - anniversary(n));
+    row(fy).pre += split.preTax;
+    row(fy).post += split.postTax;
+    if (split.benefit > 0) row(fbtYear).benefit += split.benefit;
+    date = next;
+  }
+  let debt = i.help ? i.helpBalance ?? Infinity : 0;
+  let baseline = debt;
+  return [...rows.values()].sort((a, b) => a.year - b.year).map(({ year, pre, post, benefit, electric }) => {
+    const reportable = benefit > FBT.reportableOver ? benefit * FBT.grossUpType2 : 0;
+    const taxable = Math.max(0, i.salary - pre);
+    const taxSaved = taxAndLevy(i.salary, year) - taxAndLevy(taxable, year);
+    const levy = i.hospitalCover ? 0 : surcharge(taxable, reportable, i) - surcharge(i.salary, 0, i);
+    const superLoss = i.superOnReduced ? (Math.min(i.salary, SUPER_BASE) - Math.min(taxable, SUPER_BASE)) * SUPER_RATE : 0;
+    const help = Math.min(debt, helpRepayment(taxable + reportable));
+    const without = Math.min(baseline, helpRepayment(i.salary));
+    debt -= help;
+    baseline -= without;
+    return { year, taxSaved, reportable, help, extra: help - without, cost: pre + post - taxSaved + levy + superLoss + electric };
+  });
 }

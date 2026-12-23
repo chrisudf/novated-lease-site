@@ -9,7 +9,7 @@ const src = new URL('src/', import.meta.url);
 const dist = new URL('dist/', import.meta.url);
 
 // What the browser loads besides the pages.
-export const files = ['style.css', 'icon.svg', 'fonts/overpass-latin.woff2', 'fonts/OFL.txt', 'app.mjs', 'calc.mjs', 'fields.mjs', 'rules.mjs', 'view.mjs'];
+export const files = ['style.css', 'icon.svg', 'fonts/overpass-latin.woff2', 'fonts/OFL.txt', 'app.mjs', 'calc.mjs', 'fields.mjs', 'rules.mjs', 'view.mjs', 'market.mjs', 'decisions.mjs'];
 
 // They go in a folder named after their contents. A browser that kept an old app.mjs can then
 // never run it with a new calc.mjs: a change to any of them gives every one of them a new address.

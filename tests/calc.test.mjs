@@ -51,11 +51,11 @@ test('the rate is found again from the same two quotes', () => {
 test('a payment that no rate explains gives no rate', () => {
   assert.ok(Number.isNaN(impliedRate(58150, 16231.01, 60, 500)));
   assert.ok(Number.isNaN(impliedRate(58150, 16231.01, 60, 9000)));
-  // The page then goes on with the assumed rate and says so.
+  // The model retains the term median. The UI blocks an unusable quote.
   const r = compute({ hasQuote: true, quotePayment: 50 });
   assert.equal(r.flags.quoteOdd, true);
   assert.equal(r.quote, null);
-  assert.equal(r.input.rate, 9.7);
+  assert.equal(r.input.rate, 9.6);
 });
 
 test('the estimate, typed back in as a quote, gives the same result', () => {
@@ -166,7 +166,7 @@ test('an interest-free quote is 0%, even after rounding, and not a mistake', () 
 
 test('ending a lease early is shown at its full price, and at the least it can come to', () => {
   // 1,000.44 a month before GST, 36 payments left after two years, residual 16,962 with GST.
-  const { payment, residualWithGst, leaving } = compute({});
+  const { payment, residualWithGst, leaving } = compute({ rate: 9.7 });
   const [, second] = leaving.owed;
   assert.equal(second.year, 2);
   near(second.full, 36 * payment * 1.1 + residualWithGst);
@@ -217,7 +217,8 @@ test('agrees with an independent calculator to the dollar', () => {
     [{ carType: 'ev', price: 70000, salary: 170000, years: 3 }, 38026, 32980],
   ];
   for (const [input, payments, residual] of cases) {
-    const r = compute(input);
+    // The external examples used the original pooled 9.7% rate.
+    const r = compute({ ...input, rate: 9.7 });
     near(r.input.years * (r.preTax - r.taxSaved + r.postTax), payments, 1);
     near(r.residualWithGst, residual, 1);
   }
@@ -337,10 +338,10 @@ test('rounding together keeps the total', () => {
 
 test('the example on the page keeps its headline figures', () => {
   const r = compute({});
-  assert.equal(Math.round(r.savedAYear.vsLoan), 4662);
-  assert.equal(Math.round(r.savedAYear.vsCash), 2204);
-  assert.deepEqual(Object.values(r.totals).map(Math.round), [72383, 95693, 83403]);
-  assert.equal(payLines(r).less, 427);
+  assert.equal(Math.round(r.savedAYear.vsLoan), 4689);
+  assert.equal(Math.round(r.savedAYear.vsCash), 2230);
+  assert.deepEqual(Object.values(r.totals).map(Math.round), [72250, 95693, 83403]);
+  assert.equal(payLines(r).less, 425);
 });
 
 test('a field given as undefined counts as not typed', () => {
@@ -380,7 +381,7 @@ test('a guess at on-road costs close to the exemption threshold is pointed out',
 
 test('income lifted past a surcharge step by the reportable amount is found', () => {
   assert.equal(compute({}).incomeTest.step, 105000);
-  near(compute({}).incomeTest.after, 105209, 1);
+  near(compute({}).incomeTest.after, 105248, 1);
   assert.equal(compute({ salary: 150000 }).incomeTest.step, 0);
   assert.equal(compute({ salary: 120000 }).incomeTest.step, 123000);
   assert.equal(compute({ carType: 'petrol' }).incomeTest.step, 0);
