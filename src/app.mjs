@@ -486,8 +486,14 @@ const TICKS = 'novated-lease-asked-2';
 const asks = [...$('asks').querySelectorAll('input')];
 const kept = load('localStorage', TICKS).split(',');
 asks.forEach((x, k) => { x.checked = kept.includes(String(k)); });
-// The questions go to someone who works in English, so the Chinese page copies both.
-const question = (x, k) => [`${k + 1}. ${x.parentElement.textContent.trim()}`, x.dataset.en].filter(Boolean).join('\n   ');
+// The questions go to someone who works in English, so both pages copy an email in English, ready to send.
+const email = (items) => [
+  'Hi,',
+  'I’m considering a novated lease and would like to confirm a few details before proceeding.',
+  items.map((x, k) => `${k + 1}. ${x.dataset.en ?? x.parentElement.textContent.trim()}`).join('\n'),
+  'Could you please confirm these in writing?',
+  'Thanks!',
+].join('\n\n');
 for (const group of $('asks').querySelectorAll('.ask-group')) {
   const items = [...group.querySelectorAll('input')];
   const said = group.querySelector('[role=status]');
@@ -497,7 +503,7 @@ for (const group of $('asks').querySelectorAll('.ask-group')) {
     save('localStorage', TICKS, asks.flatMap((x, k) => (x.checked ? [k] : [])).join());
     said.textContent = asked();
   });
-  group.querySelector('button').addEventListener('click', () => copy(items.map(question).join('\n'), said, asked));
+  group.querySelector('button').addEventListener('click', () => copy(email(items), said, asked));
 }
 
 // Mark the part being read in the menu, and let the other language open at the same place.
