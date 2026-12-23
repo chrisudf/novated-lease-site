@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   incomeTax, medicareLevy, helpRepayment, surcharge, leasePayment, impliedRate, leaseBalance, loanPayment,
-  statutoryRate, luxuryAdjustment, compute, repeatPayment, terms, payLines, roundTogether,
+  statutoryRate, luxuryAdjustment, compute, repeatPayment, terms, payLines, roundTogether, division293,
 } from '../src/calc.mjs';
 import { RUNNING } from '../src/rules.mjs';
 
@@ -104,6 +104,30 @@ test('a payment follows a change in how often the visitor is paid', () => {
   }
   // A cheap monthly quote read as a fortnight comes to 38%, which no real quote does.
   assert.equal(repeatPayment({ quotePayment: 942 }, 12), 942);
+  // A dear quote is still a quote. At 26% a fortnight's payment would be a month's at under 2%,
+  // which is no likelier, so it is turned.
+  const dear = compute({ rate: 26 }).rentals / 130;
+  near(compute({ hasQuote: true, quotePayment: dear }).input.rate, 26, 0.001);
+  near(repeatPayment({ quotePayment: dear }, 12), (dear * 26) / 12, 0.001);
+  near(compute({ hasQuote: true, payPeriods: 12, quotePayment: repeatPayment({ quotePayment: dear }, 12) }).input.rate, 26, 0.001);
+  // With a residual that cannot be right the payment has no rate, and it still follows the period.
+  near(repeatPayment({ quotePayment: 446.35, quoteResidual: 300000 }, 12), 967.09, 0.01);
+});
+
+test('an interest-free quote is 0%, even after rounding, and not a mistake', () => {
+  const free = compute({ rate: 0.1 });
+  const exact = leasePayment(free.financed, free.residual, 60, 0);
+  near(impliedRate(free.financed, free.residual, 60, exact), 0, 1e-6);
+  assert.ok(Number.isNaN(impliedRate(free.financed, free.residual, 60, exact - 0.01)));
+  near(impliedRate(free.financed, free.residual, 60, exact - 0.01, 0.02), 0, 1e-6);
+  const aPay = (exact * 58) / 130;
+  for (const quotePayment of [aPay, Math.floor(aPay * 100) / 100, Math.round(aPay)]) {
+    const r = compute({ hasQuote: true, quotePayment });
+    assert.equal(r.flags.quoteOdd, false, quotePayment);
+    near(r.input.rate, 0, 0.01);
+  }
+  // A dollar under that is less than the car costs, which no lease is.
+  assert.equal(compute({ hasQuote: true, quotePayment: Math.round(aPay) - 1.5 }).flags.quoteOdd, true);
 });
 
 test('ending a lease early is shown at its full price, and at the least it can come to', () => {
@@ -275,4 +299,87 @@ test('rounding together keeps the total', () => {
     const r = compute(input);
     assert.equal(sum(roundTogether(r.breakdown, r.savedAYear.vsLoan)), Math.round(r.savedAYear.vsLoan));
   }
+});
+
+test('the example on the page keeps its headline figures', () => {
+  const r = compute({});
+  assert.equal(Math.round(r.savedAYear.vsLoan), 4662);
+  assert.equal(Math.round(r.savedAYear.vsCash), 2204);
+  assert.deepEqual(Object.values(r.totals).map(Math.round), [72383, 95693, 83403]);
+  assert.equal(payLines(r).less, 427);
+});
+
+test('a field given as undefined counts as not typed', () => {
+  const plain = compute({});
+  const r = compute({ rate: undefined, salary: undefined, onRoad: undefined });
+  assert.equal(r.payment, plain.payment);
+  assert.equal(r.taxSaved, plain.taxSaved);
+});
+
+test('money that earns elsewhere makes paying later cheaper', () => {
+  const plain = compute({});
+  const r = compute({ earnRate: 6 });
+  // Cash pays for the car on day one, so only its running costs shrink.
+  assert.ok(r.totals.cash < plain.totals.cash && r.totals.cash > r.input.price);
+  assert.ok(r.totals.novated < plain.totals.novated);
+  assert.ok(r.savedAYear.vsCash > plain.savedAYear.vsCash + 1000);
+  near(sum(r.breakdown), r.savedAYear.vsLoan, 1e-6);
+  assert.equal(plain.breakdown.earned, 0);
+  // A petrol car that loses to cash at no rate wins once the cash would sit in an offset account.
+  assert.ok(compute({ carType: 'petrol' }).savedAYear.vsCash < 0);
+  assert.ok(compute({ carType: 'petrol', earnRate: 6 }).savedAYear.vsCash > 0);
+  // One payment a month for a year at 12% a year is worth 11.2551 payments today.
+  const year = compute({ years: 1, earnRate: 12, km: 0, rego: 0, insurance: 0, service: 0 });
+  near(year.totals.loan / year.loanMonthly, 11.2551, 0.0001);
+});
+
+test('a guess at on-road costs close to the exemption threshold is pointed out', () => {
+  assert.equal(compute({ price: 60000 }).flags.nearLuxuryLimit, false);
+  const under = compute({ price: 95000 });
+  assert.ok(under.flags.nearLuxuryLimit && !under.flags.overLuxuryLimit && under.luxuryGap > 0);
+  const over = compute({ price: 97000 });
+  assert.ok(over.flags.nearLuxuryLimit && over.flags.overLuxuryLimit && over.luxuryGap < 0);
+  // The visitor's own figure is not a guess, and a petrol car has no threshold to be near.
+  assert.equal(compute({ price: 95000, onRoad: 4800 }).flags.nearLuxuryLimit, false);
+  assert.equal(compute({ price: 95000, carType: 'petrol' }).flags.nearLuxuryLimit, false);
+});
+
+test('income lifted past a surcharge step by the reportable amount is found', () => {
+  assert.equal(compute({}).incomeTest.step, 105000);
+  near(compute({}).incomeTest.after, 105209, 1);
+  assert.equal(compute({ salary: 150000 }).incomeTest.step, 0);
+  assert.equal(compute({ salary: 120000 }).incomeTest.step, 123000);
+  assert.equal(compute({ carType: 'petrol' }).incomeTest.step, 0);
+});
+
+test('a residual of more than four fifths of the car is taken for a slip', () => {
+  const flagged = (input) => compute({ hasQuote: true, ...input }).flags.highResidual;
+  assert.equal(compute({}).flags.highResidual, false);
+  assert.equal(flagged({}), false);
+  assert.equal(flagged({ years: 1 }), false); // 65.63%, the most the tax office asks for
+  assert.equal(flagged({ quoteResidual: 40000 }), false);
+  assert.equal(flagged({ quoteResidual: 50000 }), true);
+  assert.equal(flagged({ quoteResidual: 70000 }), false); // more than the car costs: said another way
+  assert.equal(compute({ hasQuote: true, quoteResidual: 70000 }).flags.residualOdd, true);
+});
+
+test('Division 293 tax is 15% of the contributions above $250,000, and the car can move it', () => {
+  // The tax office's own example: $15,000 of contributions, $5,000 of them above the line.
+  near(division293(240000, 15000), 750);
+  assert.equal(division293(200000, 30000), 0);
+  near(division293(400000, 30000), 4500); // never more than 15% of the contributions
+  // Nothing to say at the example salary.
+  assert.deepEqual(compute({}).div293, { before: 0, after: 0, change: 0 });
+  // An exempt car: the reportable amount is more than the salary given up, so the tax goes up.
+  const ev = compute({ salary: 220000 });
+  near(ev.div293.before, 0);
+  near(ev.div293.after, 0.15 * (ev.taxable + ev.reportable + 220000 * 0.12 - 250000));
+  assert.ok(ev.div293.after > 200);
+  // A petrol car has nothing reportable, so the lower taxable income brings it down.
+  const petrol = compute({ salary: 240000, carType: 'petrol' });
+  near(petrol.div293.change, -0.15 * petrol.preTax);
+  // It is shown, and stays out of the comparison.
+  const quiet = compute({ salary: 215000 });
+  near(ev.savedAYear.vsLoan, quiet.savedAYear.vsLoan);
+  assert.ok(Math.abs(sum(ev.breakdown) - ev.savedAYear.vsLoan) < 0.01);
 });

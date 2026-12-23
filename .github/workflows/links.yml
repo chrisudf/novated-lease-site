@@ -1,0 +1,21 @@
+name: links
+
+# Mondays at 8am in Brisbane, or by hand. Asks every source the page links to whether it is still there.
+on:
+  schedule:
+    - cron: "0 22 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Sources
+        run: node check-links.mjs

@@ -1,6 +1,6 @@
 import {
   TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, LIKELY_RATE, QUOTES, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, DIV293, LIKELY_RATES, QUOTES, RUNNING,
 } from './rules.mjs';
 import { RANGES } from './fields.mjs';
 
@@ -22,6 +22,12 @@ export function medicareLevy(taxable) {
 }
 
 const taxAndLevy = (taxable) => incomeTax(taxable) + medicareLevy(taxable);
+
+// Division 293 tax: 15% of the before-tax super contributions that sit above the line once they
+// are stacked on top of income.
+export function division293(income, contributions) {
+  return DIV293.rate * Math.max(0, Math.min(contributions, income + contributions - DIV293.over));
+}
 
 export function helpRepayment(repaymentIncome) {
   const b = HELP.find((x) => repaymentIncome > x.over);
@@ -45,11 +51,12 @@ export function leasePayment(financed, residual, months, yearlyRate) {
 }
 
 // The yearly rate that a quoted payment works out at, or NaN when none fits. The payment goes up
-// with the rate, so halving the range closes in on it.
-export function impliedRate(financed, residual, months, payment) {
+// with the rate, so halving the range closes in on it. An interest-free quote is 0%, and so is one
+// that falls short of it by no more than `slack`, which is what rounding the quote can take off.
+export function impliedRate(financed, residual, months, payment, slack = 0) {
   let [low, high] = [0, RANGES.rate[1]];
   const tooLow = (rate) => leasePayment(financed, residual, months, rate) < payment;
-  if (!tooLow(low) || tooLow(high)) return NaN;
+  if (leasePayment(financed, residual, months, low) > payment + slack || tooLow(high)) return NaN;
   for (let k = 0; k < 40; k++) {
     const middle = (low + high) / 2;
     if (tooLow(middle)) low = middle; else high = middle;
@@ -88,12 +95,18 @@ export function luxuryAdjustment(financed, residual, months, carLimit = CAR_LIMI
   return Math.max(0, (lostDeductions * COMPANY_TAX) / (1 - COMPANY_TAX) / months);
 }
 
+// On-road costs are a guess until the visitor types them, and the electric car exemption turns on
+// the price without them. Within this much of the threshold, the guess could decide the answer.
+const NEAR_LIMIT = 3000;
+
 // The GST in the price that the finance company claims back.
 const gstOnCar = (i) => Math.min(i.price - i.onRoad, CAR_LIMIT) / 11;
 
-// Fill in anything the visitor has not typed.
-export function withDefaults(input) {
+// Fill in anything the visitor has not typed. A field given as undefined counts as not typed.
+export function withDefaults(given) {
+  const input = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined));
   const i = { ...DEFAULTS, ...RUNNING[input.carType ?? DEFAULTS.carType], ...input };
+  i.onRoadGuessed = input.onRoad === undefined;
   i.onRoad = Math.min(i.price, input.onRoad ?? Math.round((i.price * i.onRoadShare) / 100) * 100);
   i.quoteResidual = input.quoteResidual ?? Math.round((i.price - gstOnCar(i)) * RESIDUAL[i.years] * (1 + GST));
   return i;
@@ -120,7 +133,9 @@ export function compute(input) {
   const residualOdd = i.hasQuote && exGst(i.quoteResidual) >= financed;
   const residual = i.hasQuote && !residualOdd ? exGst(i.quoteResidual) : smallest;
   const typed = i.hasQuote && !residualOdd && i.quotePayment !== undefined;
-  const quotedRate = typed ? impliedRate(financed, residual, months, (i.quotePayment * i.payPeriods * i.years) / payments) : NaN;
+  // A quote may be rounded to the dollar, which moves each pay by up to 50 cents.
+  const perMonth = (i.payPeriods * i.years) / payments;
+  const quotedRate = typed ? impliedRate(financed, residual, months, i.quotePayment * perMonth, 0.5 * perMonth) : NaN;
   const quoted = !Number.isNaN(quotedRate);
   if (quoted) i.rate = quotedRate;
   const payment = leasePayment(financed, residual, months, i.rate);
@@ -145,6 +160,10 @@ export function compute(input) {
 
   // Fringe benefits tax. Paying the taxable value from after-tax pay brings it to nil; the
   // employer sends 1/11 of that payment on as GST and the rest pays for the car.
+  // A car that costs less a year than its taxable value cannot pay it all off this way, and FBT is
+  // left on the rest. The employer may elect the operating cost method for that car and year
+  // (FBTAA s 10), where the taxable value is the cost itself and nothing is left. That is the
+  // employer's choice to make, so the sum stays with the statutory formula and the page says so.
   const fbtRule = statutoryRate(i.carType, baseValue, i.signing);
   const taxableValue = baseValue * fbtRule.rate;
   const postTax = Math.min(taxableValue, packageCost * (1 + GST));
@@ -175,11 +194,21 @@ export function compute(input) {
   // Totals over the term, each ending with the car owned outright. A bigger HELP repayment
   // clears the visitor's own debt sooner, so it is cash out but not a cost.
   const residualWithGst = residual * (1 + GST);
-  const novated = i.years * (preTax - taxSaved + postTax + surchargeExtra) + residualWithGst
-    + (i.superOnReduced ? superLost * i.years : 0);
+  const novatedYearly = preTax - taxSaved + postTax + surchargeExtra + (i.superOnReduced ? superLost : 0);
   const loanMonthly = loanPayment(i.price, months, i.loanRate);
-  const loan = loanMonthly * months + runningRetail * i.years;
-  const cash = i.price + runningRetail * i.years;
+  const plain = {
+    novated: novatedYearly * i.years + residualWithGst,
+    loan: loanMonthly * months + runningRetail * i.years,
+  };
+  // Money that is paid later can earn something in the meantime: in an offset account, the home
+  // loan rate. So each total is what would have to be set aside today, earning that rate, to meet
+  // its payments. Cash pays for the car on day one, the others month by month, and the residual
+  // falls due on the last day. With no rate these are the plain sums.
+  const e = i.earnRate / 100 / 12;
+  const today = (monthly) => (e ? (monthly * (1 - (1 + e) ** -months)) / e : monthly * months);
+  const novated = today(novatedYearly / 12) + residualWithGst * (1 + e) ** -months;
+  const loan = today(loanMonthly + runningRetail / 12);
+  const cash = i.price + today(runningRetail / 12);
 
   // The same difference, item by item and per year. The items add up to (loan - novated) / years.
   const leaseInterest = rentals + residual - financed;
@@ -193,12 +222,24 @@ export function compute(input) {
     gstPostTax: -bills.gstPostTax,
     fees: -(i.setupFee / i.years + i.adminFee),
     interest: (loanInterest - leaseInterest) / i.years,
+    earned: (loan - plain.loan - (novated - plain.novated)) / i.years,
     surcharge: -surchargeExtra,
     fbt: -fbt,
     super: i.superOnReduced ? -superLost : 0,
   };
 
   const afterTaxTime = helpAfter - helpWithheld + surchargeExtra;
+  // Division 293 counts the reportable amount as income, so an exempt car can lift it and a
+  // petrol car lower it. Only the employer's contributions on this salary are known here, and the
+  // ATO bills it apart from the tax return, where it can be paid out of super. So it is shown, and
+  // left out of the totals.
+  const div293Before = division293(i.salary, superOn(i.salary));
+  const div293After = division293(taxable + reportable, superOn(i.superOnReduced ? taxable : i.salary));
+  // The surcharge and the private health rebate go by steps of income, and the reportable amount
+  // can lift the visitor over one. The highest step crossed, if any.
+  const incomeAfter = taxable + reportable;
+  const step = SURCHARGE.map((x) => x.over).find((over) => i.salary <= over && incomeAfter > over) ?? 0;
+  const luxuryGap = LCT_FUEL_EFFICIENT - baseValue;
   const takeHomeBefore = i.salary - taxBefore - helpBefore;
   const payslip = {
     before: { gross: i.salary, preTax: 0, tax: taxBefore, help: helpBefore, postTax: 0 },
@@ -219,10 +260,12 @@ export function compute(input) {
     savedAYear: { vsLoan: (loan - novated) / i.years, vsCash: (cash - novated) / i.years },
     breakdown,
     superLost,
+    div293: { before: div293Before, after: div293After, change: div293After - div293Before },
     // How much more the lease payments come to than at the middle rate of the survey.
     quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle) * payments } : null,
     luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,
-    incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP },
+    incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP, after: incomeAfter, step },
+    luxuryGap,
     leaving: {
       monthly: payment * (1 + GST),
       // The bill for ending the lease after each full year. `full` is every payment that is left
@@ -244,20 +287,29 @@ export function compute(input) {
       // room, because the price here may be a little different from the one on the quote.
       ownResidual: Math.abs(residual - smallest) >= 1,
       lowResidual: residual < smallest * 0.98,
+      // Four fifths of the car still owing at the end is more than any lease leaves. It is usually
+      // the price or the amount financed typed in the wrong box.
+      highResidual: i.hasQuote && !residualOdd && residual > cost * 0.8,
       unaffordable: payLines({ input: i, payslip }).after.net <= 0,
       heavy: (preTax - taxSaved + postTax) / takeHomeBefore,
       bill: ['ev-full-discount', 'ev-part-discount'].includes(fbtRule.rule),
       overLuxuryLimit: fbtRule.rule === 'ev-over-limit',
+      nearLuxuryLimit: i.carType === 'ev' && i.onRoadGuessed && Math.abs(luxuryGap) <= NEAR_LIMIT,
       overCarLimit: baseValue > CAR_LIMIT,
     },
   };
 }
 
-// The payment on a quote after a change in how often the visitor is paid. One that fitted is turned
-// into the new period. One that didn't was probably typed for the new period already, so it stays.
+// The payment on a quote after a change in how often the visitor is paid. It is turned into the
+// new period, unless it was an unlikely quote for the old one and is a likely one for the new one
+// as it stands: then it was typed for the new period already.
 export function repeatPayment(input, payPeriods) {
-  const { quote, input: before } = compute({ ...input, hasQuote: true });
-  return quote && quote.rate <= LIKELY_RATE ? (input.quotePayment * before.payPeriods) / payPeriods : input.quotePayment;
+  const likely = (periods) => {
+    const { quote } = compute({ ...input, hasQuote: true, payPeriods: periods });
+    return quote !== null && quote.rate >= LIKELY_RATES[0] && quote.rate <= LIKELY_RATES[1];
+  };
+  const before = withDefaults(input).payPeriods;
+  return !likely(before) && likely(payPeriods) ? input.quotePayment : (input.quotePayment * before) / payPeriods;
 }
 
 // The same car and salary over each lease length. A quote covers its own length only, so the

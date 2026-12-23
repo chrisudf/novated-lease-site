@@ -1,6 +1,6 @@
 // Turns a calculation into HTML. build.mjs uses it for the example, app.mjs for the visitor's numbers.
 import { payLines, roundTogether, terms } from './calc.mjs';
-import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
+import { CAR_LIMIT, CCS_STEP, DIV293, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
 
 export function money(n) {
   const r = Math.round(n);
@@ -27,6 +27,9 @@ export const LIMITS = {
   cap: money(EV_BILL.priceCap),
   ccsStep: money(CCS_STEP),
   superBase: money(SUPER_BASE),
+  div293Over: money(DIV293.over),
+  plp: money(PARENTAL_PAY.single),
+  plpFamily: money(PARENTAL_PAY.family),
   quotes: QUOTES.count,
   low: QUOTES.low,
   middle: QUOTES.middle,
@@ -85,13 +88,37 @@ function quote(r, t, per) {
 <p>${fill(verdict, values)}</p><p class="note">${fill(o.scale, values)}</p><p class="note">${o.note}</p>`;
 }
 
+// The same answer in a line under the two numbers from the quote, where it was typed. On a phone
+// the results are a long way below.
+function rated(r, t, per) {
+  const o = t.out.quote;
+  const bad = (text) => `<span class="bad">${fill(text, { ...LIMITS, per, rate: r.input.rate })}</span>`;
+  if (!r.input.hasQuote) return '';
+  if (r.flags.residualOdd) return bad(o.residualOdd);
+  if (r.flags.quoteOdd) return bad(o.odd);
+  if (r.flags.highResidual) return bad(t.out.notices.highResidual);
+  if (r.flags.lowResidual) return bad(t.out.notices.lowResidual);
+  return r.quote ? fill(o.title, { rate: (Math.round(r.input.rate * 10) / 10).toFixed(1) }) : '';
+}
+
 function notices(r, t) {
   const n = t.out.notices;
-  const values = { ...LIMITS, pct: Math.round(r.flags.heavy * 100), adjustment: money(r.luxuryAdjustment) };
+  const values = {
+    ...LIMITS, pct: Math.round(r.flags.heavy * 100), adjustment: money(r.luxuryAdjustment),
+    gap: money(Math.abs(r.luxuryGap)), onRoad: money(r.input.onRoad),
+    before: money(r.input.salary), after: money(r.incomeTest.after), step: money(r.incomeTest.step),
+    due: money(r.taxTime.total), fbt: money(r.fbt), div293: money(r.div293.change),
+  };
   return [
     r.flags.lowResidual && ['bad', n.lowResidual],
+    r.flags.highResidual && ['bad', n.highResidual],
     r.flags.heavy > 0.4 && ['bad', n.heavy],
     r.flags.overLuxuryLimit && ['bad', n.overLuxuryLimit],
+    Math.round(r.fbt) > 0 && ['', n.fbtLeft],
+    r.flags.nearLuxuryLimit && (r.flags.overLuxuryLimit ? ['', n.nearOver] : ['bad', n.nearUnder]),
+    Math.round(r.taxTime.total) > 0 && ['', n.taxTime],
+    Math.round(r.div293.change) > 0 && ['', n.div293],
+    r.incomeTest.step && r.input.hospitalCover && ['', n.rebateStep],
     r.flags.bill && ['', n.bill],
     r.flags.overCarLimit && ['', n.overCarLimit],
     r.luxuryAdjustment >= 1 && ['', n.luxuryAdjustment],
@@ -121,14 +148,15 @@ function totals(r, t) {
   const rows = ['novated', 'loan', 'cash'].map((k) => ({
     label: fill(o[k], { loanRate: r.input.loanRate }), value: r.totals[k], kind: k === 'novated' ? 'plus' : 'other',
   }));
-  return [fill(o.title, { years: count(t.years, r.input.years) }), `${bars(rows)}<p class="note">${o.note}</p>`];
+  const note = r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
+  return [fill(o.title, { years: count(t.years, r.input.years) }), `${bars(rows)}<p class="note">${note}</p>`];
 }
 
 function termTable(r, t, per) {
   const o = t.out.terms;
   const cells = (x) => (x.flags.unaffordable
     ? `<td colspan="3">${o.tooMuch}</td>`
-    : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}</td><td>${money(x.residualWithGst)}</td>`);
+    : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}<small>${fill(o.inAll, { amount: money(x.savedAYear.vsLoan * x.input.years) })}</small></td><td>${money(x.residualWithGst)}</td>`);
   const rows = terms(r.input).map((x) => `<tr${x.input.years === r.input.years ? ' class="now"' : ''}><th scope="row">${count(t.years, x.input.years)}</th>${cells(x)}</tr>`);
   return [o.title, `<table class="plain"><thead><tr>${o.cols.map((c) => `<th scope="col">${fill(c, { per })}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${r.quote ? `<p class="note">${o.quoted}</p>` : ''}`];
 }
@@ -157,6 +185,7 @@ function other(r, t) {
     [o.income, signed(r.incomeTest.change), fill(o.incomeText, LIMITS)],
     r.input.help && [o.help, signed(r.helpExtra), pick(r.helpExtra, o.helpMore, o.helpLess, o.helpSame) + due],
     !r.input.hospitalCover && [o.surcharge, signed(r.taxTime.surcharge), pick(r.taxTime.surcharge, o.surchargeMore, o.surchargeLess, o.surchargeSame)],
+    (r.div293.before > 0 || r.div293.after > 0) && [o.div293, signed(r.div293.change), pick(r.div293.change, o.div293More, o.div293Less, o.div293Same)],
     [o.super, fill(o.superYear, { amount: money(-r.superLost) }), Math.round(r.superLost) ? o.superText : fill(o.superNone, LIMITS)],
   ].filter(Boolean);
   return [o.title, `<dl>${rows.map(([name, amount, text]) => `<div><dt>${name}</dt><dd><strong>${amount}</strong> ${text}</dd></div>`).join('')}</dl>`];
@@ -193,7 +222,7 @@ export function results(r, t) {
     return { notices: `<p class="bad">${why}</p>`, mini: `<span>${why}</span>`, assumed: assumed(r, t) };
   }
   const out = {
-    lead: lead(r, t, per), quote: quote(r, t, per), notices: notices(r, t), slip: payslip(r, t),
+    lead: lead(r, t, per), quote: quote(r, t, per), rated: rated(r, t, per), notices: notices(r, t), slip: payslip(r, t),
     mini: mini(r, t, per), assumed: assumed(r, t),
   };
   for (const [name, make] of Object.entries(FOLDS)) [out[`${name}-title`], out[name]] = make(r, t, per);

@@ -14,6 +14,7 @@ export const RANGES = {
   insurance: [0, 20000],
   service: [0, 20000],
   loanRate: [0, 40],
+  earnRate: [0, 20],
 };
 export const CHOICES = {
   hasQuote: [false, true],
@@ -48,4 +49,13 @@ export function fromQuery(query) {
   const values = [...Object.keys(RANGES), ...Object.keys(CHOICES)].filter((name) => given.has(name))
     .map((name) => [name, accept(name, given.get(name))]);
   return Object.fromEntries(values.filter(([, value]) => value !== undefined));
+}
+
+// The numbers in a shared link, "#calculator?price=71000". Any other address gives nothing, and so
+// does a link with no number that the form would take, so neither can clear what a visitor entered.
+export function fromLink(hash) {
+  const [place, query] = hash.split('?');
+  if (place !== '#calculator' || query === undefined) return undefined;
+  const values = fromQuery(query);
+  return Object.keys(values).length ? values : undefined;
 }

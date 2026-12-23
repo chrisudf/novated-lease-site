@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { files, pages } from '../build.mjs';
+import { assets, files, pages } from '../build.mjs';
+import { verdict } from '../check-links.mjs';
 import { compute } from '../src/calc.mjs';
-import { CHOICES, RANGES, accept, fromQuery, readNumber } from '../src/fields.mjs';
-import { SOURCES } from '../src/rules.mjs';
+import { CHOICES, RANGES, accept, fromLink, fromQuery, readNumber } from '../src/fields.mjs';
+import { CHECKED, PARENTAL_PAY, REVIEW_BY, SOURCES } from '../src/rules.mjs';
 import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
 import { results } from '../src/view.mjs';
@@ -29,8 +30,39 @@ test('Chinese and English have the same parts and use the same values', () => {
   assert.deepEqual(list(zh), list(en));
 });
 
+test('the weekly check only calls a source gone when its site says so', () => {
+  for (const status of [200, 204, 301, 304]) assert.equal(verdict(status), 'ok');
+  for (const status of [404, 410, 400]) assert.equal(verdict(status), 'broken');
+  // Turned away, or the site is having a bad day: neither says the page has gone.
+  for (const status of [401, 403, 429, 500, 503]) assert.equal(verdict(status), 'unsure');
+  for (const url of Object.values(SOURCES)) assert.equal(new URL(url).protocol, 'https:');
+});
+
 test('every source has a name in both languages, and no name is left over', () => {
   assert.deepEqual(Object.keys(en.sources.items).sort(), Object.keys(SOURCES).sort());
+});
+
+test('both pages give the income limits for Parental Leave Pay that are in the rules', () => {
+  const shown = (n) => `$${n.toLocaleString('en-AU')}`;
+  for (const [path, html] of Object.entries(pages)) {
+    for (const limit of Object.values(PARENTAL_PAY)) assert.ok(html.includes(shown(limit)), `${path} ${limit}`);
+  }
+  // The income those limits are tested against, for the example: taxable income plus the reportable amount.
+  const r = compute({});
+  assert.equal(Math.round(r.incomeTest.after), Math.round(r.taxable + r.reportable));
+  assert.ok(pages['index.html'].includes(shown(Math.round(r.incomeTest.after))));
+});
+
+test('Division 293 tax is mentioned only to someone it reaches', () => {
+  for (const t of [en, zh]) {
+    const shown = (input) => results(compute(input), t);
+    assert.ok(!shown({}).notices.includes('293') && !shown({}).other.includes('293'));
+    assert.ok(shown({ salary: 220000 }).notices.includes('$250,000'));
+    assert.ok(shown({ salary: 220000 }).other.includes('+$241'));
+    // Lower with a petrol car: a line under the other effects, and no notice.
+    assert.ok(!shown({ salary: 240000, carType: 'petrol' }).notices.includes('293'));
+    assert.ok(shown({ salary: 240000, carType: 'petrol' }).other.includes('−$1,005'));
+  }
 });
 
 test('every module the browser asks for is copied to the site', async () => {
@@ -38,6 +70,27 @@ test('every module the browser asks for is copied to the site', async () => {
     const wanted = [...(await read(file)).matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]);
     assert.deepEqual(wanted.filter((x) => !files.includes(x)), [], file);
   }
+});
+
+test('each page loads its style, icon, font and script from the one folder named after their contents', () => {
+  assert.match(assets, /^a-[0-9a-f]{8}\/$/);
+  for (const [path, html] of Object.entries(pages)) {
+    const loaded = [...html.matchAll(/(?:href|src)="([^"#]+\.(?:css|svg|mjs|woff2))"/g)].map((m) => m[1]);
+    const root = (path.includes('/') ? '../' : '') + assets;
+    assert.deepEqual(loaded, ['icon.svg', 'fonts/overpass-latin.woff2', 'style.css', 'app.mjs'].map((file) => root + file), path);
+  }
+});
+
+test('nothing is loaded from another site, so a visit is not reported to anyone', async () => {
+  // Links to sources are for the visitor to follow. Everything the browser fetches by itself is ours.
+  for (const html of Object.values(pages)) assert.doesNotMatch(html, /<(?:link|script|img|iframe|source)\b[^>]*(?:href|src)="(?:https?:)?\/\//);
+  const style = await read('style.css');
+  assert.doesNotMatch(style, /url\((?!["']?fonts\/)/);
+  assert.doesNotMatch(style + app, /@import|https?:\/\/(?!www\.w3\.org)/);
+  // The font the style sheet names is one of the files that are copied, with its licence.
+  const font = style.match(/url\(([^)]+)\)/)[1];
+  assert.ok(files.includes(font) && files.includes('fonts/OFL.txt'));
+  assert.equal((await readFile(new URL(`../src/${font}`, import.meta.url))).subarray(0, 4).toString(), 'wOF2');
 });
 
 for (const [path, html] of Object.entries(pages)) {
@@ -52,7 +105,7 @@ for (const [path, html] of Object.entries(pages)) {
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
     const wanted = [
-      ...[...html.matchAll(/(?:href="#|for="|aria-describedby=")([\w-]+)"/g)].map((m) => m[1]),
+      ...[...html.matchAll(/(?:href="#|for="|aria-describedby=")([\w -]+)"/g)].flatMap((m) => m[1].split(' ')),
       ...[...app.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]),
     ];
     assert.deepEqual(wanted.filter((id) => !ids.includes(id)), []);
@@ -63,16 +116,72 @@ for (const [path, html] of Object.entries(pages)) {
     for (const name of Object.keys(results(compute({}), t))) assert.match(html, new RegExp(` id="r-${name}"`));
   });
 
+  test(`${path}: every number field has a place for its error, and says what it accepts`, () => {
+    for (const name of Object.keys(RANGES)) {
+      const field = html.match(new RegExp(`<input id="${name}"[^>]*>`))[0];
+      assert.match(field, new RegExp(`aria-describedby="[^"]*${name}-error"`));
+      assert.match(field, / data-range="[^"]*\d[^"]*"/);
+      assert.match(html, new RegExp(`<small class="error" id="${name}-error" role="alert"></small>`));
+    }
+  });
+
   test(`${path}: the form has every field that a link can carry`, () => {
     const names = new Set([...html.matchAll(/<(?:input|select)[^>]* name="(\w+)"/g)].map((m) => m[1]));
     assert.deepEqual([...names].sort(), [...Object.keys(RANGES), ...Object.keys(CHOICES)].sort());
   });
 }
 
+test('the date on the page is the day the rules were checked', () => {
+  const [year, month, date] = CHECKED.split('-').map(Number);
+  assert.match(pages['index.html'], new RegExp(`Checked on ${date} [A-Z][a-z]+ ${year}\\.`));
+  assert.ok(pages['zh/index.html'].includes(`${year} 年 ${month} 月 ${date} 日核对`));
+  // On paper there is no menu and no list of sources, so the sheet says where and when it is from.
+  for (const html of Object.values(pages)) assert.match(html, /<p class="printed">[^<]*\d{4}[^<]*<\/p>/);
+});
+
+test('the rules are not overdue for another look', () => {
+  assert.ok(CHECKED < REVIEW_BY);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' });
+  assert.ok(today < REVIEW_BY, `Something in src/rules.mjs was due to change on ${REVIEW_BY}. See "When the rules change" in README.md, then move REVIEW_BY.`);
+});
+
+test('the note that this is not advice sits under the results as well as in the footer', () => {
+  for (const [path, html] of Object.entries(pages)) {
+    const t = path.startsWith('zh') ? zh : en;
+    assert.equal(html.split(t.footer.text).length, 3);
+    assert.ok(html.indexOf(t.footer.text) < html.indexOf('id="risks"'));
+  }
+});
+
 test('a study loan bill at tax time is shown even when the yearly total falls', () => {
   const r = compute({ price: 90000, salary: 170000, years: 1, help: true });
   assert.ok(r.helpExtra < 0 && r.taxTime.help > 5000);
   for (const t of [en, zh]) assert.ok(results(r, t).other.includes('$5,485'));
+});
+
+test('what the headline leaves out is said above the results', () => {
+  const said = (input, t) => results(compute(input), t).notices;
+  for (const t of [en, zh]) {
+    // The example's own income passes $105,000 once the reportable amount is added.
+    assert.ok(said({}, t).includes('$105,209'));
+    assert.ok(!said({ salary: 150000 }, t).includes('$155'));
+    // A study loan and no hospital cover: both are settled at tax time.
+    assert.ok(said({ help: true, hospitalCover: false }, t).includes('$4,279'));
+    // $1,461 under the threshold on a guess of $4,800 for on-road costs.
+    assert.ok(said({ price: 95000 }, t).includes('$1,461') && said({ price: 95000 }, t).includes('$4,800'));
+    assert.ok(said({ price: 97000 }, t).includes('$439'));
+    assert.ok(results(compute({ earnRate: 6 }), t).totals.includes('6%'));
+    assert.ok(results(compute({}), t).terms.includes('$23,310'));
+  }
+});
+
+test('fringe benefits tax that after-tax payments cannot clear is pointed out, with the other method', () => {
+  const cheap = compute({ carType: 'petrol', km: 0, insurance: 0, service: 0, rego: 0, rate: 3 });
+  assert.equal(Math.round(cheap.fbt), 1073);
+  for (const t of [en, zh]) {
+    assert.ok(results(cheap, t).notices.includes('$1,073') && results(cheap, t).notices.includes('operating cost method'));
+    for (const carType of ['ev', 'hybrid', 'petrol']) assert.ok(!results(compute({ carType }), t).notices.includes('operating cost method'));
+  }
 });
 
 test('lease lengths the pay cannot cover are marked in the table', () => {
@@ -108,6 +217,32 @@ test('the rate in a quote is placed among the others', () => {
       assert.ok(quote(payment, t).includes(t.out.quote[key].split('{')[0]), `${payment}: ${key}`);
     }
   }
+});
+
+test('the rate in a quote is also said where the quote was typed', () => {
+  const rated = (input, t) => results(compute({ hasQuote: true, ...input }), t).rated;
+  for (const t of [en, zh]) {
+    assert.equal(results(compute({}), t).rated, '');
+    assert.equal(rated({}, t), '');
+    assert.equal(rated({ quotePayment: 446.35 }, t), t.out.quote.title.replace('{rate}', '9.7'));
+    assert.ok(rated({ quotePayment: 1000, quoteResidual: 100 }, t).includes('class="bad"'));
+    // The price typed where the residual goes.
+    const slip = results(compute({ hasQuote: true, quotePayment: 446.35, quoteResidual: 60000 }), t);
+    assert.ok(slip.rated.includes(t.out.notices.highResidual) && slip.notices.includes(t.out.notices.highResidual));
+  }
+});
+
+test('only a link to the calculator with a number in it replaces what was entered', () => {
+  assert.deepEqual(fromLink('#calculator?price=71000&years=3'), { price: 71000, years: 3 });
+  for (const hash of ['', '#calculator', '#calculator?', '#calculator?price=1', '#faq?price=71000', '#faq?', '?price=71000']) {
+    assert.equal(fromLink(hash), undefined, hash);
+  }
+});
+
+test('the Chinese page carries the questions in English, for copying to a provider', () => {
+  const carried = (html) => [...html.matchAll(/<input type="checkbox" data-en="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(carried(pages['zh/index.html']), en.ask.items);
+  assert.deepEqual(carried(pages['index.html']), []);
 });
 
 test('the table of signing dates follows the same rule as the calculator', () => {

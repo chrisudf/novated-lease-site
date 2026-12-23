@@ -1,7 +1,11 @@
 // Every figure the calculator takes from the law or a published source.
 // Each block names its source, so a new financial year means checking this file only.
 
+// The day every figure here was last checked against its source. The page shows it.
 export const CHECKED = '2026-12-23';
+// The next day something here is due to change: the Senate committee reports on the electric car
+// bill. A test fails from that day on, so the weekly run on GitHub says the page needs reading again.
+export const REVIEW_BY = '2027-03-18';
 export const TAX_YEAR = '2026\u2060–\u206027'; // with word joiners, so it never splits across two lines
 
 // ATO, "Tax rates – Australian resident", updated 13 August 2026.
@@ -47,6 +51,16 @@ export const FBT = { statutory: 0.2, rate: 0.47, grossUpType1: 2.0802, grossUpTy
 // paragraphs 5.43–5.45. Passed the House on 29 October 2026, still before the Senate: not law.
 export const EV_BILL = { priceCap: 75000, discounted: 0.15 };
 
+// ATO, "Division 293 tax on concessional contributions by high-income earners", updated
+// 24 August 2026: once income and before-tax super contributions together pass $250,000, the
+// contributions above that line are taxed another 15%. Income here includes the reportable amount.
+export const DIV293 = { over: 250000, rate: 0.15 };
+
+// Services Australia, "Meeting the income test for Parental Leave Pay", updated 1 July 2026: the
+// most a person, or else their family, can have had in adjusted taxable income in 2025–26, the year
+// tested for a birth or claim in 2026–27. Reportable fringe benefits count in full.
+export const PARENTAL_PAY = { single: 186487, family: 386525 };
+
 // ATO, "What payments are qualifying earnings": salary given up for a car does not have to
 // count for super. The rate has been 12% since 1 July 2025.
 export const SUPER_RATE = 0.12;
@@ -69,8 +83,8 @@ export const DEFERRED_MONTHS = 2;
 // novatedlease.guide, "What are novated leases really charging?", 16 December 2026: the middle
 // rate of the quotes people posted, and the two rates that half of them sit between.
 export const QUOTES = { count: 833, low: 8.4, middle: 9.7, high: 11.5 };
-// Above this, a payment is more likely to be for another pay period than a real quote.
-export const LIKELY_RATE = 25;
+// Outside these two rates, a payment is more likely to be for another pay period than a real quote.
+export const LIKELY_RATES = [5, 25];
 
 // Starting values. All of them can be changed on the page.
 export const DEFAULTS = {
@@ -88,6 +102,7 @@ export const DEFAULTS = {
   adminFee: 300, // the same survey: about the middle of the providers' yearly fees
   km: 15000, // the distance RAC uses in its Car Running Costs guide
   loanRate: 7.59, // Finder: average fixed car loan rate, December 2026
+  earnRate: 0, // what the visitor's money earns elsewhere, a year. Not counted until they give a rate
   help: false,
   hospitalCover: true,
   rego: 900, // registration and CTP, the same for every kind of car
@@ -129,10 +144,19 @@ export const SOURCES = {
   adjustment: 'https://www.sgfleet.com/docs/australialibraries/novated/novated-support/luxury-vehicle-adjustment-aug25',
   super: 'https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/what-payments-are-qualifying-earnings',
   ccs: 'https://www.servicesaustralia.gov.au/your-income-can-affect-child-care-subsidy?context=41186',
-  code: 'https://asic.gov.au/regulatory-resources/find-a-document/regulatory-guides/rg-203-do-i-need-a-credit-licence/',
+  ati: 'https://www.servicesaustralia.gov.au/what-adjusted-taxable-income',
+  div293: 'https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/growing-and-keeping-track-of-your-super/caps-limits-and-tax-on-super-contributions/division-293-tax-on-concessional-contributions-by-high-income-earners',
+  plp: 'https://www.servicesaustralia.gov.au/meeting-income-test-for-parental-leave-pay-for-child-born-or-adopted-from-1-july-2023',
+  plpPay: 'https://www.servicesaustralia.gov.au/getting-your-parental-leave-pay-for-child-born-or-adopted-from-1-july-2023',
+  leave: 'https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/fringe-benefits-tax/types-of-fringe-benefits/fbt-on-cars-other-vehicles-parking-and-tolls/fbt-on-plug-in-hybrid-electric-vehicles',
+  trueUp: 'https://www.ato.gov.au/law/view/pdf/pbr/cr2020-030.pdf',
+  gap: 'https://moneysmart.gov.au/car-insurance/add-on-car-insurance',
+  addOn: 'https://download.asic.gov.au/media/4005626/rep-492-published-12-september-2016.pdf',
+  code: 'https://www.legislation.gov.au/C2009A00134/latest/text',
   rates: 'https://novatedlease.guide/costs-and-savings/novated-lease-interest-rates-reddit-quotes/',
   fixed: 'https://www.maxxia.com.au/news/novated-leasing/understanding-common-questions-about-the-benefits-of-novated-leasing',
   payout: 'https://support.easifleet.com.au/early-lease-payout-information',
+  terms: 'https://novatedonline.com.au/Shared/novated/Pages/Terms%20&%20Conditions.pdf',
   borrow: 'https://novatedlease.guide/special-and-policy/borrowing-capacity/',
   early: 'https://novatedlease.guide/risks/early-termination/',
   loan: 'https://www.finder.com.au/car-loans',
@@ -141,6 +165,9 @@ export const SOURCES = {
   steps: 'https://www.maxxia.com.au/news/novated-leasing/how-to-get-a-novated-lease',
   who: 'https://www.smart.com.au/news-and-reviews/novated-lease-eligibility/',
   visa: 'https://www.angleauto.com.au/novated-lease/',
+  away: 'https://www.easifleet.com.au/blog/maternity-leave/',
+  answers: 'https://www.fleetpartners.com.au/resources/faqs/faqs-personal-benefits',
+  budget: 'https://www.smart.com.au/news-and-reviews/running-costs-novated-lease/',
   quote: 'https://novatedlease.guide/start-here/how-to-read-a-novated-lease-quote/',
   saved: 'https://novatedlease.guide/costs-and-savings/why-tax-saved-is-wrong/',
   reserve: 'https://novatedlease.guide/special-and-policy/smart-leasing-millarx-payment-structure/',
