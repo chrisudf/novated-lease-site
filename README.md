@@ -26,6 +26,10 @@ Needs Node 24.2 or later. There is nothing to install.
 The dollar examples in the text are filled in from the calculator when the site is built, so a
 change in `rules.mjs` reaches the text as well.
 
+The style sheet, the icon and the scripts are written to a folder named after their contents, such
+as `dist/a-1f3c9a2e/`. Any change to one of them gives all of them a new address, so a browser
+never mixes old and new files, and the folder can be cached for as long as the host allows.
+
 ## How the calculator compares
 
 The headline is the net saving a year against owning the same car with a car loan, and against

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { files, pages } from '../build.mjs';
+import { assets, files, pages } from '../build.mjs';
 import { compute } from '../src/calc.mjs';
 import { CHOICES, RANGES, accept, fromLink, fromQuery, readNumber } from '../src/fields.mjs';
 import { CHECKED, REVIEW_BY, SOURCES } from '../src/rules.mjs';
@@ -37,6 +37,15 @@ test('every module the browser asks for is copied to the site', async () => {
   for (const file of files.filter((x) => x.endsWith('.mjs'))) {
     const wanted = [...(await read(file)).matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]);
     assert.deepEqual(wanted.filter((x) => !files.includes(x)), [], file);
+  }
+});
+
+test('each page loads its style, icon and script from the one folder named after their contents', () => {
+  assert.match(assets, /^a-[0-9a-f]{8}\/$/);
+  for (const [path, html] of Object.entries(pages)) {
+    const loaded = [...html.matchAll(/(?:href|src)="([^"#]+\.(?:css|svg|mjs))"/g)].map((m) => m[1]);
+    const root = (path.includes('/') ? '../' : '') + assets;
+    assert.deepEqual(loaded, ['icon.svg', 'style.css', 'app.mjs'].map((file) => root + file), path);
   }
 });
 
