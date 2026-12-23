@@ -73,6 +73,31 @@ export default {
     ],
   },
 
+  worth: {
+    h2: 'When does it actually save money?',
+    rule: 'When the income tax and GST you save come to more than everything the lease adds.',
+    caption: 'The example over {term}, against paying cash',
+    saves: 'What you save',
+    adds: 'What the lease adds',
+    rows: {
+      taxSaved: 'Income tax and Medicare levy',
+      gstCar: 'GST on the price of the car',
+      gstRunning: 'GST on running costs',
+      interest: 'Interest',
+      fees: 'Set-up and yearly fees',
+      gstResidual: 'GST on the residual',
+    },
+    ahead: 'You come out ahead by',
+    note: 'A {price} electric car on a {salary} salary, at a lease rate of {leaseRate}% a year. The tax saved is the tax on your full salary, less the tax on what is left after the car is taken out.',
+    points: [
+      { title: 'Insurance and charging are not extra costs', text: 'You would pay for insurance, registration, servicing and charging however you bought the car. Count only extras you would not otherwise have bought, such as paint protection.' },
+      { title: 'If you would borrow anyway', text: 'A car loan charges interest too. At {loanRate}% it comes to {loanInterest} on this car, so the lease ends up {aheadLoan} ahead of the loan.' },
+      { title: 'If you could pay cash', text: 'Count what the money would earn if you kept it. In a mortgage offset account it saves you interest, which works in the lease’s favour.' },
+      { title: 'Petrol and hybrid cars save less', text: 'Part of their cost has to come out of after-tax pay to avoid fringe benefits tax. A petrol car at the same price ends up costing {petrolBehind} more than paying cash.' },
+      { title: 'Your tax saving can change', text: 'It depends on your other income, and on staying in the job. Any running-cost budget you don’t spend is normally paid back as salary and taxed.' },
+    ],
+  },
+
   compare: {
     h2: 'Lease, loan or cash: what is different',
     intro: 'You can lease a car, borrow for it or pay cash. Price aside, this is how they differ.',
