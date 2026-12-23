@@ -104,10 +104,14 @@ does not replace reading the sources.
 Next dates to watch: **18 March 2027** (Senate committee report on the electric car bill),
 **1 April 2027** (the bill's first start date) and **1 July 2027** (new tax year).
 
-## Before it goes public
+## Where it is published
 
-- Choose the address, then add canonical and `hreflang` links and a sharing image, which need full
-  URLs.
+https://chrisudf.github.io/novated-lease-site/ (Chinese at `/zh/`), on GitHub Pages.
+`.github/workflows/pages.yml` builds, tests and publishes every change to `main`.
+
+Still to do:
+
+- Add canonical and `hreflang` links and a sharing image, which need full URLs.
 - Say who runs the site, and any interest they have in the leases it describes.
 - Have a registered tax agent read both languages.
 - There is no enquiry form and no business name yet. Taking contact details needs both, plus a
