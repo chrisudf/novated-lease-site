@@ -40,13 +40,25 @@ test('every module the browser asks for is copied to the site', async () => {
   }
 });
 
-test('each page loads its style, icon and script from the one folder named after their contents', () => {
+test('each page loads its style, icon, font and script from the one folder named after their contents', () => {
   assert.match(assets, /^a-[0-9a-f]{8}\/$/);
   for (const [path, html] of Object.entries(pages)) {
-    const loaded = [...html.matchAll(/(?:href|src)="([^"#]+\.(?:css|svg|mjs))"/g)].map((m) => m[1]);
+    const loaded = [...html.matchAll(/(?:href|src)="([^"#]+\.(?:css|svg|mjs|woff2))"/g)].map((m) => m[1]);
     const root = (path.includes('/') ? '../' : '') + assets;
-    assert.deepEqual(loaded, ['icon.svg', 'style.css', 'app.mjs'].map((file) => root + file), path);
+    assert.deepEqual(loaded, ['icon.svg', 'fonts/overpass-latin.woff2', 'style.css', 'app.mjs'].map((file) => root + file), path);
   }
+});
+
+test('nothing is loaded from another site, so a visit is not reported to anyone', async () => {
+  // Links to sources are for the visitor to follow. Everything the browser fetches by itself is ours.
+  for (const html of Object.values(pages)) assert.doesNotMatch(html, /<(?:link|script|img|iframe|source)\b[^>]*(?:href|src)="(?:https?:)?\/\//);
+  const style = await read('style.css');
+  assert.doesNotMatch(style, /url\((?!["']?fonts\/)/);
+  assert.doesNotMatch(style + app, /@import|https?:\/\/(?!www\.w3\.org)/);
+  // The font the style sheet names is one of the files that are copied, with its licence.
+  const font = style.match(/url\(([^)]+)\)/)[1];
+  assert.ok(files.includes(font) && files.includes('fonts/OFL.txt'));
+  assert.equal((await readFile(new URL(`../src/${font}`, import.meta.url))).subarray(0, 4).toString(), 'wOF2');
 });
 
 for (const [path, html] of Object.entries(pages)) {

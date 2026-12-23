@@ -22,6 +22,7 @@ Needs Node 24.2 or later. There is nothing to install.
 | `src/view.mjs` | Turns a result into HTML, at build time for the example and in the browser for the visitor |
 | `src/text/en.mjs`, `zh.mjs` | All the words |
 | `src/page.mjs`, `style.css`, `app.mjs` | The page, its look (on paper too), and what moves in the browser |
+| `src/fonts/` | The font and its licence |
 
 The dollar examples in the text are filled in from the calculator when the site is built, so a
 change in `rules.mjs` reaches the text as well.
@@ -78,6 +79,10 @@ is normally $660.
 - The numbers in the form: `sessionStorage`, until the tab closes.
 - The ticks on the list of questions: `localStorage`.
 - "Copy a link" puts the changed numbers after the `#`, which browsers don't send to the server.
+
+Nothing is loaded from another site. The font, Overpass, is in `src/fonts/` under the SIL Open Font
+License, which is the file next to it. It is the Latin part only, in one file for every weight; a
+test fails if the pages start to fetch anything from elsewhere.
 
 ## When the rules change
 

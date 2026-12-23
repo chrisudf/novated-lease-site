@@ -175,9 +175,7 @@ export function page(t, { root, otherHref }) {
 <meta property="og:title" content="${t.title}">
 <meta property="og:description" content="${t.description}">
 <link rel="icon" href="${root}icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="preload" href="${root}fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}style.css">
 </head>
 <body id="top">
