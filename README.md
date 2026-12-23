@@ -48,6 +48,14 @@ payments at the start of each month. The amount financed is the visitor's price 
 set-up fee, so extras in the finance show up as a higher rate. If a lease has no such break, the
 real rate is a little higher than shown: 9.97% instead of 9.7% on the example.
 
+## Ending a lease early
+
+A lease has no principal to pay down. Easi, FleetPartners and novatedlease.guide all give the bill as
+every payment that is left plus the residual, and the page shows that first, with GST. Easi also takes
+off "any applicable discounts" and doesn't say what they are. The second figure takes off all the
+interest for the time that is left, at the lease's own rate, which is about as low as the bill could
+go. Fees are extra: SG Fleet's is normally $660.
+
 ## What stays in the browser
 
 - The numbers in the form: `sessionStorage`, until the tab closes.

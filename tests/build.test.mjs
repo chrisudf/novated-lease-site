@@ -110,6 +110,25 @@ test('the rate in a quote is placed among the others', () => {
   }
 });
 
+test('the table of signing dates follows the same rule as the calculator', () => {
+  for (const html of Object.values(pages)) {
+    const table = html.match(/<table class="plain dates">[\s\S]*?<\/table>/)[0];
+    const shares = [...table.matchAll(/<td>(\d+)%<\/td>/g)].map((m) => Number(m[1]));
+    assert.deepEqual(shares, [0, 0, 15, 0, 15, 15, 20, 20, 20, 20, 20, 20]);
+  }
+});
+
+test('the petrol example adds up', () => {
+  for (const html of Object.values(pages)) {
+    const part = html.slice(html.indexOf('id="fbt"'), html.indexOf('class="plain dates"'));
+    const [price, benefit, tax, left] = [...part.matchAll(/<td>\$([\d,]+)<\/td>/g)].map((m) => Number(m[1].replaceAll(',', '')));
+    assert.equal(price, 57000);
+    assert.equal(benefit, price * 0.2);
+    assert.equal(tax, Math.round(benefit * 2.0802 * 0.47));
+    assert.equal(left, 0);
+  }
+});
+
 test('the results read properly for every kind of visitor', () => {
   const choices = {
     carType: ['ev', 'hybrid', 'petrol'],

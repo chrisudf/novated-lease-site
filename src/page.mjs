@@ -1,7 +1,7 @@
 // The whole page as one HTML string, for one language.
-import { compute, payLines, withDefaults } from './calc.mjs';
+import { compute, payLines, statutoryRate, withDefaults } from './calc.mjs';
 import { CHOICES, RANGES } from './fields.mjs';
-import { DEFAULTS, FUEL, RESIDUAL, SOURCES, TAX_YEAR } from './rules.mjs';
+import { DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR } from './rules.mjs';
 import { LIMITS, bars, count, fill, money, payslip, results } from './view.mjs';
 
 const SYMBOLS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -87,6 +87,18 @@ function payoffTable(t) {
 <tbody>${rows.join('')}</tbody></table><p class="note">${p.note}</p>`;
 }
 
+// How much of the price is taxed, for each kind of car and signing date. It asks the same rule as
+// the calculator.
+function datesTable(t, say) {
+  const f = t.fbt;
+  const cars = [['ev', EV_BILL.priceCap], ['ev', LCT_FUEL_EFFICIENT], ['ev', LCT_FUEL_EFFICIENT + 1], ['petrol', DEFAULTS.price]];
+  const rows = cars.map(([carType, price], k) => `<tr><th scope="row">${say(f.kinds[k])}</th>${CHOICES.signing.map((when) => `<td>${statutoryRate(carType, price, when).rate * 100}%</td>`).join('')}</tr>`);
+  return `<table class="plain dates"><caption>${f.datesCaption}</caption>
+<thead><tr><td></td><th scope="colgroup">${f.law}</th><th scope="colgroup" colspan="2">${f.bill}</th></tr>
+<tr><th scope="col">${f.signed}</th>${CHOICES.signing.map((when) => `<th scope="col">${f.when[when]}</th>`).join('')}</tr></thead>
+<tbody>${rows.join('')}</tbody></table>`;
+}
+
 // On a phone each row turns into a small block, which takes the table roles away from the browser's
 // own markup, so they are spelled out.
 function compareTable(t, say) {
@@ -99,6 +111,7 @@ function compareTable(t, say) {
 export function page(t, { root, otherHref }) {
   const r = compute({});
   const out = results(r, t);
+  const petrol = compute({ carType: 'petrol' });
   const values = {
     ...LIMITS,
     price: money(r.input.price),
@@ -108,9 +121,20 @@ export function page(t, { root, otherHref }) {
     gstRunning: money(r.breakdown.gstRunning),
     drop: money(payLines(r).less),
     leaveMonthly: money(r.leaving.monthly),
-    owed: money(r.leaving.owed[1].amount),
+    owedFull: money(r.leaving.owed[1].full),
+    owedLeast: money(r.leaving.owed[1].least),
     residual: money(r.residualWithGst),
     rfba: money(r.reportable),
+    share: FBT.statutory * 100,
+    grossUp: FBT.grossUpType1,
+    fbtRate: FBT.rate * 100,
+    petrolBase: money(petrol.baseValue),
+    benefit: money(petrol.postTax),
+    fbtOwed: money(petrol.postTax * FBT.grossUpType1 * FBT.rate),
+    postTaxGst: money(petrol.bills.gstPostTax),
+    petrolPreTax: money(petrol.preTax),
+    evPreTax: money(r.preTax),
+    point: money(compute({ rate: DEFAULTS.rate + 1 }).rentals - r.rentals),
     super: money(r.superLost),
     rate: r.input.rate,
     loanRate: r.input.loanRate,
@@ -127,7 +151,7 @@ export function page(t, { root, otherHref }) {
     return `<details class="qa"><summary>${label} (${links.length})</summary><ul class="links">${links.map(([k, url]) => `<li><a href="${url.replace(/&/g, '&amp;')}">${sources.items[k]}</a> <small>${new URL(url).hostname.replace('www.', '')}</small></li>`).join('')}</ul></details>`;
   };
   const list = (items) => `<ul>${items.map((x) => `<li>${say(x)}</li>`).join('')}</ul>`;
-  const { how, why, payoff, compare, calc, risks, steps, ask, faq, sources, footer } = t;
+  const { how, why, payoff, compare, fbt, calc, risks, steps, ask, faq, sources, footer } = t;
 
   return `<!doctype html>
 <html lang="${t.code}">
@@ -150,7 +174,7 @@ ${SYMBOLS}
 <a class="skip" href="#calculator">${t.skip}</a>
 <header class="bar">
   <a class="brand" href="#top"><svg aria-hidden="true"><use href="#car"/></svg>${t.site}</a>
-  <nav id="menu" aria-label="${t.nav.label}">${['how', 'why', 'calculator', 'risks', 'steps', 'faq'].map((id) => `<a href="#${id}">${t.nav[id]}</a>`).join('')}</nav>
+  <nav id="menu" aria-label="${t.nav.label}">${['how', 'why', 'fbt', 'calculator', 'risks', 'steps', 'faq'].map((id) => `<a href="#${id}">${t.nav[id]}</a>`).join('')}</nav>
   <a class="lang" id="lang" href="${otherHref}" hreflang="${t.other.code}" lang="${t.other.code}" aria-label="${t.other.aria}">${t.other.label}</a>
 </header>
 <main>
@@ -198,6 +222,17 @@ ${SYMBOLS}
   <div class="head"><h2>${compare.h2}</h2><p class="intro">${compare.intro}</p></div>
   ${compareTable(t, say)}
 </section>
+<section class="band" id="fbt">
+  <h2>${fbt.h2}</h2>
+  <div class="split even">
+    <div><h3 class="big">${fbt.petrolTitle}</h3><p>${say(fbt.petrolText)}</p>
+      <table class="plain"><tbody>${fbt.sum.map((x, k) => `<tr${k === 3 ? ' class="sum"' : ''}><th scope="row">${say(x.name)}</th><td>${say(x.amount)}</td></tr>`).join('')}</tbody></table>
+      <p>${say(fbt.petrolAfter)}</p><p class="note">${say(fbt.petrolNote)}</p></div>
+    <div><h3 class="big">${fbt.datesTitle}</h3>${datesTable(t, say)}<p class="note">${fbt.datesNote}</p></div>
+  </div>
+  <h3 class="big">${fbt.rateTitle}</h3>
+  <div class="thirds">${fbt.rate.map((x) => `<div><h3>${x.title}</h3><p>${say(x.text)}</p></div>`).join('')}</div>
+</section>
 <section class="band sky" id="calculator">
   <div class="head"><h2>${calc.h2}</h2><p class="intro">${calc.intro}</p></div>
   <div class="sheet">
@@ -220,7 +255,7 @@ ${SYMBOLS}
 </section>
 <section class="band" id="steps">
   <h2>${steps.h2}</h2>
-  <ol class="steps">${steps.items.map((x) => `<li><h3>${x.title}</h3><p>${x.text}${go(x)}</p></li>`).join('')}</ol>
+  <ol class="thirds steps">${steps.items.map((x) => `<li><h3>${x.title}</h3><p>${x.text}${go(x)}</p></li>`).join('')}</ol>
 </section>
 <section class="band" id="ask">
   <h2>${ask.h2}</h2>

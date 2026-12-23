@@ -106,6 +106,18 @@ test('a payment follows a change in how often the visitor is paid', () => {
   assert.equal(repeatPayment({ quotePayment: 942 }, 12), 942);
 });
 
+test('ending a lease early is shown at its full price, and at the least it can come to', () => {
+  // 1,000.44 a month before GST, 36 payments left after two years, residual 16,962 with GST.
+  const { payment, residualWithGst, leaving } = compute({});
+  const [, second] = leaving.owed;
+  assert.equal(second.year, 2);
+  near(second.full, 36 * payment * 1.1 + residualWithGst);
+  near(second.full, 56580, 1);
+  near(second.least, 47226, 1);
+  for (const { full, least } of leaving.owed) assert.ok(least < full);
+  assert.equal(compute({ years: 1 }).leaving.owed.length, 0);
+});
+
 test('lease balance runs from the amount financed down to the residual', () => {
   const p = leasePayment(50000, 15000, 48, 9);
   near(leaseBalance(p, 15000, 48, 9, 0), 50000);

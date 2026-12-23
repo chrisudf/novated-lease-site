@@ -143,9 +143,9 @@ function end(r, t) {
 
 function leave(r, t) {
   const o = t.out.leave;
-  const rows = r.leaving.owed.map((x) => ({ label: count(o.after, x.year), value: x.amount, kind: 'other' }));
+  const rows = r.leaving.owed.map((x) => `<tr><th scope="row">${count(t.years, x.year)}</th><td>${money(x.full)}</td><td>${money(x.least)}</td></tr>`);
   const title = fill(o.title, { amount: money(r.leaving.monthly) });
-  return [title, rows.length ? `<p>${o.text}</p><div>${bars(rows)}<p class="note">${o.note}</p></div>` : `<p>${o.textShort}</p>`];
+  return [title, rows.length ? `<p>${o.text}</p><div><table class="plain"><thead><tr>${o.cols.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table><p class="note">${o.note}</p></div>` : `<p>${o.textShort}</p>`];
 }
 
 function other(r, t) {
