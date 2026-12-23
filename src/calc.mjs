@@ -1,6 +1,6 @@
 import {
   TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, QUOTES, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, LIKELY_RATE, QUOTES, RUNNING,
 } from './rules.mjs';
 import { RANGES } from './fields.mjs';
 
@@ -115,8 +115,10 @@ export function compute(input) {
   // from each pay runs over the whole lease, the payments behind it only start after the deferral.
   // Until there is a payment that makes sense, the assumed rate stands.
   const smallest = cost * RESIDUAL[i.years];
-  const residual = i.hasQuote ? exGst(i.quoteResidual) : smallest;
-  const typed = i.hasQuote && i.quotePayment !== undefined;
+  // A residual as large as the finance leaves nothing to pay off, so it is a slip of the keyboard.
+  const residualOdd = i.hasQuote && exGst(i.quoteResidual) >= financed;
+  const residual = i.hasQuote && !residualOdd ? exGst(i.quoteResidual) : smallest;
+  const typed = i.hasQuote && !residualOdd && i.quotePayment !== undefined;
   const quotedRate = typed ? impliedRate(financed, residual, months, (i.quotePayment * i.payPeriods * i.years) / payments) : NaN;
   const quoted = !Number.isNaN(quotedRate);
   if (quoted) i.rate = quotedRate;
@@ -217,7 +219,7 @@ export function compute(input) {
     breakdown,
     superLost,
     // How much more the lease payments come to than at the middle rate of the survey.
-    quote: quoted ? { extra: rentals - leasePayment(financed, residual, months, QUOTES.middle) * payments } : null,
+    quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle) * payments } : null,
     luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,
     incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP },
     leaving: {
@@ -228,6 +230,7 @@ export function compute(input) {
       })),
     },
     flags: {
+      residualOdd,
       quoteOdd: typed && !quoted,
       // A residual of the visitor's own, and one below the smallest allowed. The second leaves some
       // room, because the price here may be a little different from the one on the quote.
@@ -240,6 +243,13 @@ export function compute(input) {
       overCarLimit: baseValue > CAR_LIMIT,
     },
   };
+}
+
+// The payment on a quote after a change in how often the visitor is paid. One that fitted is turned
+// into the new period. One that didn't was probably typed for the new period already, so it stays.
+export function repeatPayment(input, payPeriods) {
+  const { quote, input: before } = compute({ ...input, hasQuote: true });
+  return quote && quote.rate <= LIKELY_RATE ? (input.quotePayment * before.payPeriods) / payPeriods : input.quotePayment;
 }
 
 // The same car and salary over each lease length. A quote covers its own length only, so the

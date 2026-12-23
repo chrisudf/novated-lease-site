@@ -69,6 +69,8 @@ export const DEFERRED_MONTHS = 2;
 // novatedlease.guide, "What are novated leases really charging?", 16 December 2026: the middle
 // rate of the quotes people posted, and the two rates that half of them sit between.
 export const QUOTES = { count: 833, low: 8.4, middle: 9.7, high: 11.5 };
+// Above this, a payment is more likely to be for another pay period than a real quote.
+export const LIKELY_RATE = 25;
 
 // Starting values. All of them can be changed on the page.
 export const DEFAULTS = {

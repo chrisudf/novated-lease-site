@@ -117,10 +117,10 @@ test('the results read properly for every kind of visitor', () => {
     salary: [20000, 45000, 100000, 180000, 1000000],
     years: [1, 3, 5],
     signing: ['now', '2027', '2029'],
-    you: [{}, { hasQuote: true }, { hasQuote: true, quotePayment: 446 }, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
+    you: [{}, { hasQuote: true }, { hasQuote: true, quotePayment: 446 }, { hasQuote: true, quoteResidual: 100000 }, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
   };
   const all = Object.entries(choices).reduce((rows, [k, values]) => rows.flatMap((row) => values.map((v) => (k === 'you' ? { ...row, ...v } : { ...row, [k]: v }))), [{}]);
-  assert.equal(all.length, 3375);
+  assert.equal(all.length, 4050);
   for (const input of all) {
     const r = compute(input);
     for (const t of [en, zh]) {

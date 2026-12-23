@@ -1,6 +1,6 @@
 // Everything that moves in the browser: the calculator first, then copying, printing, the menu and
 // the checklist.
-import { compute, withDefaults } from './calc.mjs';
+import { compute, repeatPayment, withDefaults } from './calc.mjs';
 import { accept, fromQuery } from './fields.mjs';
 import { RUNNING } from './rules.mjs';
 import { fill, results } from './view.mjs';
@@ -72,7 +72,7 @@ form.addEventListener('input', ({ target: el }) => {
   if (value === undefined && !emptied) return;
 
   // The payment on a quote is for one pay, so it changes with how often the visitor is paid.
-  if (name === 'payPeriods' && changed.quotePayment) changed.quotePayment *= withDefaults(changed).payPeriods / value;
+  if (name === 'payPeriods' && changed.quotePayment) changed.quotePayment = repeatPayment(changed, value);
   // Insurance, charging and servicing belong to the kind of car, so they start again with it.
   if (name === 'carType') for (const k of Object.keys(RUNNING.ev)) delete changed[k];
   if (emptied) delete changed[name];
@@ -153,7 +153,7 @@ const reading = new IntersectionObserver((entries) => {
   menu.querySelector('[aria-current]')?.removeAttribute('aria-current');
   link?.setAttribute('aria-current', 'true');
   if (link) menu.scrollTo({ left: link.offsetLeft - (menu.clientWidth - link.offsetWidth) / 2 });
-}, { rootMargin: '-40% 0px -59%' });
+}, { rootMargin: '-40% 0px -60%' }); // a line, so that it is never in two parts at once
 for (const band of bands) reading.observe(band);
 
 // On a wide screen the form stays in view while the results scroll past. When it is taller than

@@ -94,7 +94,7 @@ export default {
     hasQuote: { label: 'Do you have a quote?', false: 'No, estimate it', true: 'Yes, use it' },
     quotePayment: { label: 'Lease payment on the quote', hint: 'How much {per}, without GST. The lease or finance line only, not running costs or fees' },
     quoteResidual: { label: 'Residual on the quote', hint: 'With GST. The smallest allowed unless you change it' },
-    quoteMore: 'To match the fees and running costs on the quote as well, open “Change the assumptions”.',
+    quoteMore: 'Set the price below to the car on the quote. To match its fees and running costs as well, open “Change the assumptions”.',
     carType: { label: 'Type of car', ev: 'Electric', hybrid: 'Hybrid', petrol: 'Petrol or diesel', hint: 'Plug-in hybrids lost their exemption on 1 April 2025, so choose Hybrid for them.' },
     price: { label: 'Drive-away price', hint: 'With GST, stamp duty and first-year registration' },
     salary: { label: 'Yearly salary before tax', hint: 'Without super' },
@@ -134,7 +134,8 @@ export default {
     mini: { drop: 'Pay drops by {amount} {per}', ahead: 'Saves {amount} a year vs a loan', behind: 'Costs {amount} more a year than a loan' },
     quote: {
       waiting: 'Enter the lease payment from your quote to see its real interest rate. Until then this is an estimate at {rate}%.',
-      odd: 'The numbers from the quote don’t fit together, so this is still an estimate at {rate}%. Check that the payment is what you pay {per}, that it leaves out running costs, and that the residual includes GST.',
+      odd: 'The numbers from the quote don’t fit together, so this is still an estimate at {rate}%. Check that the price and lease length match the quote, that the payment is what you pay {per} without running costs, and that the residual includes GST.',
+      residualOdd: 'The residual can’t be more than the car costs. Until you change it, this is an estimate at {rate}% with the smallest residual allowed.',
       title: 'This quote works out at {rate}% a year',
       cheap: 'Cheaper than three quotes in four. That is {extra} less over the lease than at the middle rate of {middle}%, before tax.',
       less: 'Below the middle rate of {middle}%, which saves {extra} over the lease before tax.',
@@ -147,7 +148,7 @@ export default {
     assumed: { usual: 'Now at {rate}% interest, {km} km a year and {insurance} for insurance', quoted: 'Now at {km} km a year and {insurance} for insurance' },
     take: { link: 'Copy a link', print: 'Print or save as PDF', copied: 'Copied', byHand: 'Copy this:', note: 'The link holds the numbers you entered, your salary included.' },
     notices: {
-      lowResidual: 'This residual is below the smallest one the tax office allows. Check that the figure you entered includes GST.',
+      lowResidual: 'This residual is below the smallest one the tax office allows. Check that the price and lease length match the quote, and that the residual includes GST.',
       unaffordable: 'This car would take all of your pay. Try a cheaper car, a longer lease or a higher salary.',
       heavy: 'This car takes {pct}% of your take-home pay.',
       bill: 'These rules come from a bill that is still before the Senate. Until it becomes law, today’s full exemption applies.',

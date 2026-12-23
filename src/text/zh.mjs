@@ -94,7 +94,7 @@ export default {
     hasQuote: { label: '手上有报价单吗', false: '没有，先估算', true: '有，按报价算' },
     quotePayment: { label: '报价单上的租金', hint: '{per}多少，不含 GST。只填租金（lease 或 finance），不含养车费用和管理费' },
     quoteResidual: { label: '报价单上的尾款', hint: '含 GST。不改的话按最低数算' },
-    quoteMore: '手续费、管理费和养车费用，可以在“修改其他假设”里改成报价单上的数。',
+    quoteMore: '下面的落地价也要改成报价单上那辆车的。手续费、管理费和养车费用，可以在“修改其他假设”里改。',
     carType: { label: '车的类型', ev: '纯电', hybrid: '混动', petrol: '汽油或柴油', hint: '插电混动从 2025 年 4 月 1 日起不再免税，请选“混动”。' },
     price: { label: '落地价', hint: '含 GST、印花税和第一年注册费' },
     salary: { label: '税前年薪', hint: '不含养老金（super）' },
@@ -134,7 +134,8 @@ export default {
     mini: { drop: '{per}到手少 {amount}', ahead: '比车贷每年省 {amount}', behind: '比车贷每年多花 {amount}' },
     quote: {
       waiting: '填上报价单上的租金，就能看到真实利率。现在还是按 {rate}% 估算。',
-      odd: '报价单上的数对不上，现在还是按 {rate}% 估算。检查一下：租金是不是{per}的，有没有混进养车费用，尾款是不是含 GST。',
+      odd: '报价单上的数对不上，现在还是按 {rate}% 估算。检查一下：落地价和租期是不是和报价单一样，租金是不是{per}的，有没有混进养车费用，尾款是不是含 GST。',
+      residualOdd: '尾款不会比车还贵，检查一下有没有填错。改好之前，先按 {rate}% 的利率和最低尾款估算。',
       title: '这份报价的真实年利率是 {rate}%',
       cheap: '比四分之三的报价都便宜。和中位数的 {middle}% 相比，租期内税前一共少付 {extra}。',
       less: '比中位数的 {middle}% 便宜，租期内税前一共少付 {extra}。',
@@ -147,7 +148,7 @@ export default {
     assumed: { usual: '现在按利率 {rate}%、每年 {km} 公里、保险 {insurance} 算', quoted: '现在按每年 {km} 公里、保险 {insurance} 算' },
     take: { link: '复制链接', print: '打印或存成 PDF', copied: '已复制', byHand: '请手动复制：', note: '链接里带着你填的数字，包括年薪。' },
     notices: {
-      lowResidual: '尾款比税局规定的最低数还低。看看填的是不是不含 GST 的数。',
+      lowResidual: '尾款比税局规定的最低数还低。检查一下：落地价和租期是不是和报价单一样，尾款是不是含 GST。',
       unaffordable: '这辆车会把工资全部扣光。换便宜一点的车、把租期拉长，或者把工资调高再试。',
       heavy: '这辆车会占掉到手工资的 {pct}%。',
       bill: '这里用的是参议院还在审议的法案。正式立法之前，仍然按现在的规则全免。',

@@ -63,3 +63,14 @@
 - **Lesson**: `toggleAttribute` is for `hidden`, `open` and other on/off attributes. ARIA states
   need a value.
 - Not covered by a test: it is set in the browser.
+
+## 8. People fill in a form from the top, and an error should name what they skipped
+
+- **Symptom**: a correct monthly payment was multiplied by 26/12 when the visitor went on to choose
+  "Monthly". With the example price left in place, the message listed three things to check, all of
+  them right, and not the price.
+- **Cause**: both were written with a finished form in mind.
+- **Fix**: a payment that didn't fit stays as typed when the pay period changes, and the messages
+  start with the price and the lease length.
+- **Lesson**: test a form in the order it is laid out, with every later field still at its default.
+- Covered by: `a payment follows a change in how often the visitor is paid`.

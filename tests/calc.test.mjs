@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   incomeTax, medicareLevy, helpRepayment, surcharge, leasePayment, impliedRate, leaseBalance, loanPayment,
-  statutoryRate, luxuryAdjustment, compute, terms, payLines, roundTogether,
+  statutoryRate, luxuryAdjustment, compute, repeatPayment, terms, payLines, roundTogether,
 } from '../src/calc.mjs';
 import { RUNNING } from '../src/rules.mjs';
 
@@ -80,6 +80,30 @@ test('a residual typed without its GST is pointed out', () => {
   // Not typed yet, or the same as the smallest allowed.
   assert.deepEqual(flags(undefined), { ownResidual: false, lowResidual: false });
   assert.deepEqual(flags(residualWithGst), { ownResidual: false, lowResidual: false });
+});
+
+test('a residual larger than the car is not used', () => {
+  for (const quotePayment of [undefined, 446.35]) {
+    const r = compute({ hasQuote: true, quoteResidual: 169620, quotePayment });
+    assert.equal(r.flags.residualOdd, true);
+    assert.equal(r.quote, null);
+    near(r.residual, compute({}).residual);
+    near(r.payment, compute({}).payment);
+  }
+});
+
+test('a payment follows a change in how often the visitor is paid', () => {
+  // 967.09 a month, 446.35 a fortnight and 223.18 a week are the same 9.7% quote.
+  near(repeatPayment({ quotePayment: 446.35 }, 12), 967.09, 0.01);
+  near(repeatPayment({ quotePayment: 967.09, payPeriods: 12 }, 52), 223.17, 0.01);
+  // Typed from the quote while the form still said a fortnight: already right, so it stays.
+  for (const [payPeriods, yearly] of [[12, 967.09 * 12], [52, 967.09 * 12]]) {
+    const quotePayment = yearly / payPeriods;
+    near(repeatPayment({ quotePayment }, payPeriods), quotePayment);
+    near(compute({ hasQuote: true, quotePayment, payPeriods }).input.rate, 9.7, 0.01);
+  }
+  // A cheap monthly quote read as a fortnight comes to 38%, which no real quote does.
+  assert.equal(repeatPayment({ quotePayment: 942 }, 12), 942);
 });
 
 test('lease balance runs from the amount financed down to the residual', () => {

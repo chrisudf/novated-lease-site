@@ -70,6 +70,7 @@ function lead(r, t, per) {
 function quote(r, t, per) {
   const o = t.out.quote;
   if (!r.input.hasQuote) return '';
+  if (r.flags.residualOdd) return `<p class="bad">${fill(o.residualOdd, { rate: r.input.rate })}</p>`;
   if (r.flags.quoteOdd) return `<p class="bad">${fill(o.odd, { per, rate: r.input.rate })}</p>`;
   if (!r.quote) return `<p class="note">${fill(o.waiting, { rate: r.input.rate })}</p>`;
   const rate = Math.round(r.input.rate * 10) / 10;
