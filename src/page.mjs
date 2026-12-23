@@ -135,6 +135,7 @@ export function page(t, { root, otherHref }) {
     owedLeast: money(r.leaving.owed[1].least),
     residual: money(r.residualWithGst),
     rfba: money(r.reportable),
+    incomeAfter: money(r.incomeTest.after),
     share: FBT.statutory * 100,
     grossUp: FBT.grossUpType1,
     fbtRate: FBT.rate * 100,

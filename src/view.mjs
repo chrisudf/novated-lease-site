@@ -1,6 +1,6 @@
 // Turns a calculation into HTML. build.mjs uses it for the example, app.mjs for the visitor's numbers.
 import { payLines, roundTogether, terms } from './calc.mjs';
-import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
+import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
 
 export function money(n) {
   const r = Math.round(n);
@@ -27,6 +27,8 @@ export const LIMITS = {
   cap: money(EV_BILL.priceCap),
   ccsStep: money(CCS_STEP),
   superBase: money(SUPER_BASE),
+  plp: money(PARENTAL_PAY.single),
+  plpFamily: money(PARENTAL_PAY.family),
   quotes: QUOTES.count,
   low: QUOTES.low,
   middle: QUOTES.middle,

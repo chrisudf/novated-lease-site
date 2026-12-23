@@ -51,6 +51,11 @@ export const FBT = { statutory: 0.2, rate: 0.47, grossUpType1: 2.0802, grossUpTy
 // paragraphs 5.43–5.45. Passed the House on 29 October 2026, still before the Senate: not law.
 export const EV_BILL = { priceCap: 75000, discounted: 0.15 };
 
+// Services Australia, "Meeting the income test for Parental Leave Pay", updated 1 July 2026: the
+// most a person, or else their family, can have had in adjusted taxable income in 2025–26, the year
+// tested for a birth or claim in 2026–27. Reportable fringe benefits count in full.
+export const PARENTAL_PAY = { single: 186487, family: 386525 };
+
 // ATO, "What payments are qualifying earnings": salary given up for a car does not have to
 // count for super. The rate has been 12% since 1 July 2025.
 export const SUPER_RATE = 0.12;
@@ -134,6 +139,13 @@ export const SOURCES = {
   adjustment: 'https://www.sgfleet.com/docs/australialibraries/novated/novated-support/luxury-vehicle-adjustment-aug25',
   super: 'https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/what-payments-are-qualifying-earnings',
   ccs: 'https://www.servicesaustralia.gov.au/your-income-can-affect-child-care-subsidy?context=41186',
+  ati: 'https://www.servicesaustralia.gov.au/what-adjusted-taxable-income',
+  plp: 'https://www.servicesaustralia.gov.au/meeting-income-test-for-parental-leave-pay-for-child-born-or-adopted-from-1-july-2023',
+  plpPay: 'https://www.servicesaustralia.gov.au/getting-your-parental-leave-pay-for-child-born-or-adopted-from-1-july-2023',
+  leave: 'https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/fringe-benefits-tax/types-of-fringe-benefits/fbt-on-cars-other-vehicles-parking-and-tolls/fbt-on-plug-in-hybrid-electric-vehicles',
+  trueUp: 'https://www.ato.gov.au/law/view/pdf/pbr/cr2020-030.pdf',
+  gap: 'https://moneysmart.gov.au/car-insurance/add-on-car-insurance',
+  addOn: 'https://download.asic.gov.au/media/4005626/rep-492-published-12-september-2016.pdf',
   code: 'https://www.legislation.gov.au/C2009A00134/latest/text',
   rates: 'https://novatedlease.guide/costs-and-savings/novated-lease-interest-rates-reddit-quotes/',
   fixed: 'https://www.maxxia.com.au/news/novated-leasing/understanding-common-questions-about-the-benefits-of-novated-leasing',
@@ -147,6 +159,9 @@ export const SOURCES = {
   steps: 'https://www.maxxia.com.au/news/novated-leasing/how-to-get-a-novated-lease',
   who: 'https://www.smart.com.au/news-and-reviews/novated-lease-eligibility/',
   visa: 'https://www.angleauto.com.au/novated-lease/',
+  away: 'https://www.easifleet.com.au/blog/maternity-leave/',
+  answers: 'https://www.fleetpartners.com.au/resources/faqs/faqs-personal-benefits',
+  budget: 'https://www.smart.com.au/news-and-reviews/running-costs-novated-lease/',
   quote: 'https://novatedlease.guide/start-here/how-to-read-a-novated-lease-quote/',
   saved: 'https://novatedlease.guide/costs-and-savings/why-tax-saved-is-wrong/',
   reserve: 'https://novatedlease.guide/special-and-policy/smart-leasing-millarx-payment-structure/',

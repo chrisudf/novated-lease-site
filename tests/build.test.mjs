@@ -6,7 +6,7 @@ import { assets, files, pages } from '../build.mjs';
 import { verdict } from '../check-links.mjs';
 import { compute } from '../src/calc.mjs';
 import { CHOICES, RANGES, accept, fromLink, fromQuery, readNumber } from '../src/fields.mjs';
-import { CHECKED, REVIEW_BY, SOURCES } from '../src/rules.mjs';
+import { CHECKED, PARENTAL_PAY, REVIEW_BY, SOURCES } from '../src/rules.mjs';
 import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
 import { results } from '../src/view.mjs';
@@ -40,6 +40,17 @@ test('the weekly check only calls a source gone when its site says so', () => {
 
 test('every source has a name in both languages, and no name is left over', () => {
   assert.deepEqual(Object.keys(en.sources.items).sort(), Object.keys(SOURCES).sort());
+});
+
+test('both pages give the income limits for Parental Leave Pay that are in the rules', () => {
+  const shown = (n) => `$${n.toLocaleString('en-AU')}`;
+  for (const [path, html] of Object.entries(pages)) {
+    for (const limit of Object.values(PARENTAL_PAY)) assert.ok(html.includes(shown(limit)), `${path} ${limit}`);
+  }
+  // The income those limits are tested against, for the example: taxable income plus the reportable amount.
+  const r = compute({});
+  assert.equal(Math.round(r.incomeTest.after), Math.round(r.taxable + r.reportable));
+  assert.ok(pages['index.html'].includes(shown(Math.round(r.incomeTest.after))));
 });
 
 test('every module the browser asks for is copied to the site', async () => {
