@@ -85,6 +85,19 @@ function quote(r, t, per) {
 <p>${fill(verdict, values)}</p><p class="note">${fill(o.scale, values)}</p><p class="note">${o.note}</p>`;
 }
 
+// The same answer in a line under the two numbers from the quote, where it was typed. On a phone
+// the results are a long way below.
+function rated(r, t, per) {
+  const o = t.out.quote;
+  const bad = (text) => `<span class="bad">${fill(text, { ...LIMITS, per, rate: r.input.rate })}</span>`;
+  if (!r.input.hasQuote) return '';
+  if (r.flags.residualOdd) return bad(o.residualOdd);
+  if (r.flags.quoteOdd) return bad(o.odd);
+  if (r.flags.highResidual) return bad(t.out.notices.highResidual);
+  if (r.flags.lowResidual) return bad(t.out.notices.lowResidual);
+  return r.quote ? fill(o.title, { rate: (Math.round(r.input.rate * 10) / 10).toFixed(1) }) : '';
+}
+
 function notices(r, t) {
   const n = t.out.notices;
   const values = {
@@ -95,6 +108,7 @@ function notices(r, t) {
   };
   return [
     r.flags.lowResidual && ['bad', n.lowResidual],
+    r.flags.highResidual && ['bad', n.highResidual],
     r.flags.heavy > 0.4 && ['bad', n.heavy],
     r.flags.overLuxuryLimit && ['bad', n.overLuxuryLimit],
     r.flags.nearLuxuryLimit && (r.flags.overLuxuryLimit ? ['', n.nearOver] : ['bad', n.nearUnder]),
@@ -202,7 +216,7 @@ export function results(r, t) {
     return { notices: `<p class="bad">${why}</p>`, mini: `<span>${why}</span>`, assumed: assumed(r, t) };
   }
   const out = {
-    lead: lead(r, t, per), quote: quote(r, t, per), notices: notices(r, t), slip: payslip(r, t),
+    lead: lead(r, t, per), quote: quote(r, t, per), rated: rated(r, t, per), notices: notices(r, t), slip: payslip(r, t),
     mini: mini(r, t, per), assumed: assumed(r, t),
   };
   for (const [name, make] of Object.entries(FOLDS)) [out[`${name}-title`], out[name]] = make(r, t, per);

@@ -267,6 +267,9 @@ export function compute(input) {
       // room, because the price here may be a little different from the one on the quote.
       ownResidual: Math.abs(residual - smallest) >= 1,
       lowResidual: residual < smallest * 0.98,
+      // Four fifths of the car still owing at the end is more than any lease leaves. It is usually
+      // the price or the amount financed typed in the wrong box.
+      highResidual: i.hasQuote && !residualOdd && residual > cost * 0.8,
       unaffordable: payLines({ input: i, payslip }).after.net <= 0,
       heavy: (preTax - taxSaved + postTax) / takeHomeBefore,
       bill: ['ev-full-discount', 'ev-part-discount'].includes(fbtRule.rule),

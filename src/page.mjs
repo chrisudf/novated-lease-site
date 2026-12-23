@@ -2,6 +2,7 @@
 import { compute, payLines, statutoryRate, withDefaults } from './calc.mjs';
 import { CHOICES, RANGES } from './fields.mjs';
 import { DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR } from './rules.mjs';
+import en from './text/en.mjs';
 import { LIMITS, bars, count, fill, money, payslip, results } from './view.mjs';
 
 const SYMBOLS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -41,6 +42,8 @@ function form(t) {
   const i = withDefaults({});
   const show = (n) => (n === undefined ? '' : n.toLocaleString('en-AU', { maximumFractionDigits: 2 }));
   const hint = (name, text) => (text ? `<small id="${name}-hint">${text}</small>` : '');
+  // What describes a field: its hint, and under it the place where app.mjs says a number is wrong.
+  const described = (name, text) => `aria-describedby="${text ? `${name}-hint ` : ''}${name}-error"`;
 
   const choice = (name, note) => `<fieldset class="seg"><legend>${c[name].label}</legend><div>${CHOICES[name].map((value) => `<label><input type="radio" name="${name}" value="${value}"${i[name] === value ? ' checked' : ''}><span>${c[name][value] ?? value}</span></label>`).join('')}</div>${hint(name, note)}</fieldset>`;
 
@@ -49,7 +52,7 @@ function form(t) {
     const { label, unit } = c[name];
     const [min, max] = RANGES[name];
     const text = name === 'energy' ? energyHint(t)[i.carType] : c[name].hint && fill(c[name].hint, { ...LIMITS, per: t.per[i.payPeriods] });
-    return `<div class="amount" id="${name}-row"><label for="${name}">${label}</label><span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}"${text ? ` aria-describedby="${name}-hint"` : ''}>${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${hint(name, text)}<small class="error" id="${name}-error" hidden>${fill(c.range, { min: show(min), max: show(max) })}</small></div>`;
+    return `<div class="amount" id="${name}-row"><label for="${name}">${label}</label><span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}" ${described(name, text)} data-range="${fill(c.range, { min: show(min), max: show(max) })}">${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${hint(name, text)}<small class="error" id="${name}-error" role="alert"></small></div>`;
   };
   const tick = (name) => `<label class="tick"><input type="checkbox" name="${name}"${i[name] ? ' checked' : ''}><span>${c[name].label}</span></label>`;
   const group = (name, body) => `<fieldset class="group"><legend>${c.groups[name]}</legend>${body}</fieldset>`;
@@ -57,7 +60,7 @@ function form(t) {
   return `<form id="form" aria-label="${c.inputs}" novalidate>
 <noscript><p class="notice">${c.noscript}</p></noscript>
 ${choice('hasQuote')}
-<div class="quoted" id="quote-fields" hidden>${amount('quotePayment')}${amount('quoteResidual')}<small>${c.quoteMore}</small></div>
+<div class="quoted" id="quote-fields" hidden>${amount('quotePayment')}${amount('quoteResidual')}<p class="rated" id="r-rated"></p><small>${c.quoteMore}</small></div>
 ${choice('carType', c.carType.hint)}
 ${amount('price', [20000, 150000, 1000])}
 ${amount('salary', [40000, 300000, 1000])}
@@ -82,10 +85,10 @@ function payoffTable(t) {
     const saved = ['ev', 'petrol'].map((carType) => compute({ carType, salary }).savedAYear);
     return `<tr><th scope="row">${money(salary)}</th>${saved.map((s) => cell(s.vsLoan) + cell(s.vsCash)).join('')}</tr>`;
   });
-  return `<table class="plain payoff"><caption>${fill(p.caption, { price: money(DEFAULTS.price) })}</caption>
+  return `<div class="scroll"><table class="plain payoff"><caption>${fill(p.caption, { price: money(DEFAULTS.price) })}</caption>
 <thead><tr><th scope="col" rowspan="2">${p.salary}</th><th scope="colgroup" colspan="2">${p.ev}</th><th scope="colgroup" colspan="2">${p.petrol}</th></tr>
 <tr><th scope="col">${p.loan}</th><th scope="col">${p.cash}</th><th scope="col">${p.loan}</th><th scope="col">${p.cash}</th></tr></thead>
-<tbody>${rows.join('')}</tbody></table><p class="note">${p.note}</p>`;
+<tbody>${rows.join('')}</tbody></table></div><p class="note">${p.note}</p>`;
 }
 
 // How much of the price is taxed, for each kind of car and signing date. It asks the same rule as
@@ -263,7 +266,7 @@ ${SYMBOLS}
   <div class="split even">
     <div><h3 class="big">${ask.readTitle}</h3><dl class="read">${ask.read.map((x) => `<div><dt>${x.title}</dt><dd>${say(x.text)}${go(x)}</dd></div>`).join('')}</dl></div>
     <div><h3 class="big">${ask.askTitle}</h3><p>${ask.intro}</p>
-      <ul class="asks" id="asks">${ask.items.map((x) => `<li><label><input type="checkbox"><span>${x}</span></label></li>`).join('')}</ul>
+      <ul class="asks" id="asks">${ask.items.map((x, k) => `<li><label><input type="checkbox"${t === en ? '' : ` data-en="${en.ask.items[k]}"`}><span>${x}</span></label></li>`).join('')}</ul>
       <p class="take"><button type="button" id="copy-asks">${ask.copy}</button> <span id="asked" role="status"></span></p></div>
   </div>
 </section>

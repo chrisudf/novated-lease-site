@@ -50,3 +50,12 @@ export function fromQuery(query) {
     .map((name) => [name, accept(name, given.get(name))]);
   return Object.fromEntries(values.filter(([, value]) => value !== undefined));
 }
+
+// The numbers in a shared link, "#calculator?price=71000". Any other address gives nothing, and so
+// does a link with no number that the form would take, so neither can clear what a visitor entered.
+export function fromLink(hash) {
+  const [place, query] = hash.split('?');
+  if (place !== '#calculator' || query === undefined) return undefined;
+  const values = fromQuery(query);
+  return Object.keys(values).length ? values : undefined;
+}

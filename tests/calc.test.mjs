@@ -327,3 +327,14 @@ test('income lifted past a surcharge step by the reportable amount is found', ()
   assert.equal(compute({ salary: 120000 }).incomeTest.step, 123000);
   assert.equal(compute({ carType: 'petrol' }).incomeTest.step, 0);
 });
+
+test('a residual of more than four fifths of the car is taken for a slip', () => {
+  const flagged = (input) => compute({ hasQuote: true, ...input }).flags.highResidual;
+  assert.equal(compute({}).flags.highResidual, false);
+  assert.equal(flagged({}), false);
+  assert.equal(flagged({ years: 1 }), false); // 65.63%, the most the tax office asks for
+  assert.equal(flagged({ quoteResidual: 40000 }), false);
+  assert.equal(flagged({ quoteResidual: 50000 }), true);
+  assert.equal(flagged({ quoteResidual: 70000 }), false); // more than the car costs: said another way
+  assert.equal(compute({ hasQuote: true, quoteResidual: 70000 }).flags.residualOdd, true);
+});

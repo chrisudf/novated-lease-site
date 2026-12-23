@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { files, pages } from '../build.mjs';
 import { compute } from '../src/calc.mjs';
-import { CHOICES, RANGES, accept, fromQuery, readNumber } from '../src/fields.mjs';
+import { CHOICES, RANGES, accept, fromLink, fromQuery, readNumber } from '../src/fields.mjs';
 import { SOURCES } from '../src/rules.mjs';
 import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
@@ -52,7 +52,7 @@ for (const [path, html] of Object.entries(pages)) {
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length);
     const wanted = [
-      ...[...html.matchAll(/(?:href="#|for="|aria-describedby=")([\w-]+)"/g)].map((m) => m[1]),
+      ...[...html.matchAll(/(?:href="#|for="|aria-describedby=")([\w -]+)"/g)].flatMap((m) => m[1].split(' ')),
       ...[...app.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]),
     ];
     assert.deepEqual(wanted.filter((id) => !ids.includes(id)), []);
@@ -61,6 +61,15 @@ for (const [path, html] of Object.entries(pages)) {
   test(`${path}: every part of the results has a place on the page`, () => {
     const t = path.startsWith('zh') ? zh : en;
     for (const name of Object.keys(results(compute({}), t))) assert.match(html, new RegExp(` id="r-${name}"`));
+  });
+
+  test(`${path}: every number field has a place for its error, and says what it accepts`, () => {
+    for (const name of Object.keys(RANGES)) {
+      const field = html.match(new RegExp(`<input id="${name}"[^>]*>`))[0];
+      assert.match(field, new RegExp(`aria-describedby="[^"]*${name}-error"`));
+      assert.match(field, / data-range="[^"]*\d[^"]*"/);
+      assert.match(html, new RegExp(`<small class="error" id="${name}-error" role="alert"></small>`));
+    }
   });
 
   test(`${path}: the form has every field that a link can carry`, () => {
@@ -124,6 +133,32 @@ test('the rate in a quote is placed among the others', () => {
       assert.ok(quote(payment, t).includes(t.out.quote[key].split('{')[0]), `${payment}: ${key}`);
     }
   }
+});
+
+test('the rate in a quote is also said where the quote was typed', () => {
+  const rated = (input, t) => results(compute({ hasQuote: true, ...input }), t).rated;
+  for (const t of [en, zh]) {
+    assert.equal(results(compute({}), t).rated, '');
+    assert.equal(rated({}, t), '');
+    assert.equal(rated({ quotePayment: 446.35 }, t), t.out.quote.title.replace('{rate}', '9.7'));
+    assert.ok(rated({ quotePayment: 1000, quoteResidual: 100 }, t).includes('class="bad"'));
+    // The price typed where the residual goes.
+    const slip = results(compute({ hasQuote: true, quotePayment: 446.35, quoteResidual: 60000 }), t);
+    assert.ok(slip.rated.includes(t.out.notices.highResidual) && slip.notices.includes(t.out.notices.highResidual));
+  }
+});
+
+test('only a link to the calculator with a number in it replaces what was entered', () => {
+  assert.deepEqual(fromLink('#calculator?price=71000&years=3'), { price: 71000, years: 3 });
+  for (const hash of ['', '#calculator', '#calculator?', '#calculator?price=1', '#faq?price=71000', '#faq?', '?price=71000']) {
+    assert.equal(fromLink(hash), undefined, hash);
+  }
+});
+
+test('the Chinese page carries the questions in English, for copying to a provider', () => {
+  const carried = (html) => [...html.matchAll(/<input type="checkbox" data-en="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(carried(pages['zh/index.html']), en.ask.items);
+  assert.deepEqual(carried(pages['index.html']), []);
 });
 
 test('the table of signing dates follows the same rule as the calculator', () => {
