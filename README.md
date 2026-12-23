@@ -50,11 +50,13 @@ real rate is a little higher than shown: 9.97% instead of 9.7% on the example.
 
 ## Ending a lease early
 
-A lease has no principal to pay down. Easi, FleetPartners and novatedlease.guide all give the bill as
-every payment that is left plus the residual, and the page shows that first, with GST. Easi also takes
-off "any applicable discounts" and doesn't say what they are. The second figure takes off all the
-interest for the time that is left, at the lease's own rate, which is about as low as the bill could
-go. Fees are extra: SG Fleet's is normally $660.
+The bill is set by the lease contract, and contracts differ. Easi publishes its sum: every payment
+that is left plus the residual, with GST, less "any applicable discounts", which it doesn't name.
+Toyota Fleet Management's lease terms discount the payments left and the residual at 75% of the
+lease's rate. SG Fleet and novatedlease.guide give no formula. So the page shows two figures: every
+payment left plus the residual, and the same with all the interest for the time that is left taken
+off at the lease's own rate, which is about as low as the bill could go. Fees are extra: SG Fleet's
+is normally $660.
 
 ## What stays in the browser
 
