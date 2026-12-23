@@ -52,7 +52,10 @@
 - **Fix**: the assumed rate stands until the quote makes sense, and one line says what to check.
 - **Lesson**: try each field one key at a time. Whatever a half-typed number does happens to
   everyone.
+- **It came back** with the five-field calculator, which hid the results at the 6 of 60,000. A refused
+  number now counts after a one-second pause, or as soon as the visitor leaves the field.
 - Covered by: `a payment that no rate explains gives no rate`.
+  The typing itself is not covered: it only shows in a browser.
 
 ## 7. An empty `aria-current` means "no"
 

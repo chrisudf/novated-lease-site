@@ -179,7 +179,7 @@ function take(el) {
 }
 
 // A typed number counts after a pause, so that 85,000 is not worked out as 8,500 on the way there.
-// A rejected number immediately suspends the summary and sharing.
+// One that is refused hides the results and stops sharing, once the visitor pauses or moves on.
 let pause;
 let typed; // the field typed in since it was entered
 function settle() {
@@ -206,8 +206,8 @@ form.addEventListener('input', ({ target: el }) => {
   delete el.dataset.cross;
   delete el.dataset.related;
   if (accept(el.name, el.value) === undefined && el.value.trim() !== '') {
-    flag(el, true);
-    draw();
+    // The 6 of 60,000 is not a mistake yet. Leaving the field says so at once, through finish().
+    pause = setTimeout(() => { flag(el, true); draw(); }, 1000);
     return;
   }
   flag(el, false);
@@ -463,6 +463,13 @@ $('plans').addEventListener('click', e => {
 });
 $('undo-plan').addEventListener('click', () => { if (undo) persist(undo); });
 showPlans();
+// The other language is often open in another tab. Without this, saving here would drop its plans.
+addEventListener('storage', (e) => {
+  if (e.key !== PLAN_KEY && e.key !== null) return;
+  plans = readPlans();
+  undo = undefined;
+  showPlans();
+});
 // A closed part would be missing on paper, so all of them open for printing and close again after.
 let closed = [];
 addEventListener('beforeprint', () => {
