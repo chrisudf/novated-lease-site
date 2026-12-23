@@ -176,6 +176,7 @@ export default {
     assumed: { usual: 'Now at {rate}% interest, {km} km a year and {insurance} for insurance', quoted: 'Now at {km} km a year and {insurance} for insurance' },
     take: { link: 'Copy a link', print: 'Print or save as PDF', copied: 'Copied', byHand: 'Copy this:', note: 'The link holds the numbers you entered, your salary included.' },
     notices: {
+      fbtLeft: 'This car costs less a year than its taxable value, so paying for it from after-tax pay cannot clear the fringe benefits tax. {fbt} a year is left, and it is in these figures. An employer may choose the operating cost method instead, which taxes what the car actually costs and leaves none. Ask whether yours will.',
       highResidual: 'This residual is more than four fifths of what the car costs, which no lease leaves owing. Check that you entered the residual from the quote, not the price or the amount financed.',
       lowResidual: 'This residual is below the smallest one the tax office allows. Check that the price and lease length match the quote, and that the residual includes GST.',
       unaffordable: 'This car would take all of your pay. Try a cheaper car, a longer lease or a higher salary.',

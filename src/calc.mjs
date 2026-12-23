@@ -154,6 +154,10 @@ export function compute(input) {
 
   // Fringe benefits tax. Paying the taxable value from after-tax pay brings it to nil; the
   // employer sends 1/11 of that payment on as GST and the rest pays for the car.
+  // A car that costs less a year than its taxable value cannot pay it all off this way, and FBT is
+  // left on the rest. The employer may elect the operating cost method for that car and year
+  // (FBTAA s 10), where the taxable value is the cost itself and nothing is left. That is the
+  // employer's choice to make, so the sum stays with the statutory formula and the page says so.
   const fbtRule = statutoryRate(i.carType, baseValue, i.signing);
   const taxableValue = baseValue * fbtRule.rate;
   const postTax = Math.min(taxableValue, packageCost * (1 + GST));

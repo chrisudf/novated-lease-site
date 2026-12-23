@@ -176,6 +176,7 @@ export default {
     assumed: { usual: '现在按利率 {rate}%、每年 {km} 公里、保险 {insurance} 算', quoted: '现在按每年 {km} 公里、保险 {insurance} 算' },
     take: { link: '复制链接', print: '打印或存成 PDF', copied: '已复制', byHand: '请手动复制：', note: '链接里带着你填的数字，包括年薪。' },
     notices: {
+      fbtLeft: '这辆车一年的花费比它的应税价值还低，全部用税后工资付也抵不完 FBT，每年还剩 {fbt}，上面的数字已经算进去了。雇主可以改用运营成本法（operating cost method），按车的实际花费计税，这样就不剩 FBT。问一下你的雇主肯不肯这样做。',
       highResidual: '尾款超过了车价的八成，正常的租约不会留这么多。检查一下填的是不是报价单上的尾款（residual），而不是车价或贷款金额（amount financed）。',
       lowResidual: '尾款比税务局规定的最低数还低。检查一下：落地价和租期是不是和报价单一样，尾款是不是含 GST。',
       unaffordable: '这辆车会把工资扣光。试试便宜一点的车、更长的租期，或者把年薪填高一些。',

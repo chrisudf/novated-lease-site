@@ -104,13 +104,14 @@ function notices(r, t) {
     ...LIMITS, pct: Math.round(r.flags.heavy * 100), adjustment: money(r.luxuryAdjustment),
     gap: money(Math.abs(r.luxuryGap)), onRoad: money(r.input.onRoad),
     before: money(r.input.salary), after: money(r.incomeTest.after), step: money(r.incomeTest.step),
-    due: money(r.taxTime.total),
+    due: money(r.taxTime.total), fbt: money(r.fbt),
   };
   return [
     r.flags.lowResidual && ['bad', n.lowResidual],
     r.flags.highResidual && ['bad', n.highResidual],
     r.flags.heavy > 0.4 && ['bad', n.heavy],
     r.flags.overLuxuryLimit && ['bad', n.overLuxuryLimit],
+    Math.round(r.fbt) > 0 && ['', n.fbtLeft],
     r.flags.nearLuxuryLimit && (r.flags.overLuxuryLimit ? ['', n.nearOver] : ['bad', n.nearUnder]),
     Math.round(r.taxTime.total) > 0 && ['', n.taxTime],
     r.incomeTest.step && r.input.hospitalCover && ['', n.rebateStep],

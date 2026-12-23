@@ -152,6 +152,15 @@ test('what the headline leaves out is said above the results', () => {
   }
 });
 
+test('fringe benefits tax that after-tax payments cannot clear is pointed out, with the other method', () => {
+  const cheap = compute({ carType: 'petrol', km: 0, insurance: 0, service: 0, rego: 0, rate: 3 });
+  assert.equal(Math.round(cheap.fbt), 1073);
+  for (const t of [en, zh]) {
+    assert.ok(results(cheap, t).notices.includes('$1,073') && results(cheap, t).notices.includes('operating cost method'));
+    for (const carType of ['ev', 'hybrid', 'petrol']) assert.ok(!results(compute({ carType }), t).notices.includes('operating cost method'));
+  }
+});
+
 test('lease lengths the pay cannot cover are marked in the table', () => {
   const r = compute({ price: 40000, salary: 20000 });
   assert.equal(r.flags.unaffordable, false);
