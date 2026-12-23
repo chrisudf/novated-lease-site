@@ -1,7 +1,11 @@
 // Every figure the calculator takes from the law or a published source.
 // Each block names its source, so a new financial year means checking this file only.
 
+// The day every figure here was last checked against its source. The page shows it.
 export const CHECKED = '2026-12-23';
+// The next day something here is due to change: the Senate committee reports on the electric car
+// bill. A test fails from that day on, so the weekly run on GitHub says the page needs reading again.
+export const REVIEW_BY = '2027-03-18';
 export const TAX_YEAR = '2026\u2060–\u206027'; // with word joiners, so it never splits across two lines
 
 // ATO, "Tax rates – Australian resident", updated 13 August 2026.

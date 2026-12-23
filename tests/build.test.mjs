@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { files, pages } from '../build.mjs';
 import { compute } from '../src/calc.mjs';
 import { CHOICES, RANGES, accept, fromLink, fromQuery, readNumber } from '../src/fields.mjs';
-import { SOURCES } from '../src/rules.mjs';
+import { CHECKED, REVIEW_BY, SOURCES } from '../src/rules.mjs';
 import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
 import { results } from '../src/view.mjs';
@@ -77,6 +77,28 @@ for (const [path, html] of Object.entries(pages)) {
     assert.deepEqual([...names].sort(), [...Object.keys(RANGES), ...Object.keys(CHOICES)].sort());
   });
 }
+
+test('the date on the page is the day the rules were checked', () => {
+  const [year, month, date] = CHECKED.split('-').map(Number);
+  assert.match(pages['index.html'], new RegExp(`Checked on ${date} [A-Z][a-z]+ ${year}\\.`));
+  assert.ok(pages['zh/index.html'].includes(`${year} 年 ${month} 月 ${date} 日核对`));
+  // On paper there is no menu and no list of sources, so the sheet says where and when it is from.
+  for (const html of Object.values(pages)) assert.match(html, /<p class="printed">[^<]*\d{4}[^<]*<\/p>/);
+});
+
+test('the rules are not overdue for another look', () => {
+  assert.ok(CHECKED < REVIEW_BY);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' });
+  assert.ok(today < REVIEW_BY, `Something in src/rules.mjs was due to change on ${REVIEW_BY}. See "When the rules change" in README.md, then move REVIEW_BY.`);
+});
+
+test('the note that this is not advice sits under the results as well as in the footer', () => {
+  for (const [path, html] of Object.entries(pages)) {
+    const t = path.startsWith('zh') ? zh : en;
+    assert.equal(html.split(t.footer.text).length, 3);
+    assert.ok(html.indexOf(t.footer.text) < html.indexOf('id="risks"'));
+  }
+});
 
 test('a study loan bill at tax time is shown even when the yearly total falls', () => {
   const r = compute({ price: 90000, salary: 170000, years: 1, help: true });

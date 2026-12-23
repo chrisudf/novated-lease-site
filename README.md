@@ -78,8 +78,13 @@ is normally $660.
 ## When the rules change
 
 1. Change the figures in `src/rules.mjs`. Each block names its source.
-2. Search both text files for the year. Dates, and the names of sources in the hints, are typed.
-3. Update the expected amounts in `tests/calc.test.mjs` from the new examples.
+2. Set `CHECKED` there to the day you checked. The page takes its date from it.
+3. Search both text files for the year. Other dates, and the names of sources in the hints, are
+   typed.
+4. Update the expected amounts in `tests/calc.test.mjs` from the new examples.
+5. Move `REVIEW_BY` to the next date below. From that day one test fails, here and in the weekly
+   run on GitHub, until the page has been read again. GitHub switches the weekly run off after 60
+   days without a commit, and says so by email.
 
 Next dates to watch: **18 March 2027** (Senate committee report on the electric car bill),
 **1 April 2027** (the bill's first start date) and **1 July 2027** (new tax year).

@@ -116,6 +116,7 @@ export default {
   calc: {
     h2: '按你的情况算一算',
     intro: '这里的“省”是净省下的钱：先扣掉各项费用、利息和到期尾款，再和用别的方式买同一辆车比。',
+    printed: '打印自“{site}”。规则于 {checked}核对，税率按 {taxYear} 财年。',
     inputs: '你的情况',
     hasQuote: { label: '手上有报价单吗', false: '没有，先估算', true: '有，按报价算' },
     quotePayment: { label: '报价单上的租金', hint: '填{per}的金额，不含 GST。只填租金那一行（报价单上写 lease 或 finance），不要算上养车费用和管理费' },
@@ -352,7 +353,6 @@ export default {
   sources: {
     h2: '数据来源',
     note: '{checked}核对。税率按 {taxYear} 财年。页面上的金额例子都由计算器算出。',
-    date: '2026 年 12 月 23 日',
     official: '政府网站', others: '其他网站',
     items: {
       tax: '居民所得税税率', lito: '低收入税收抵免', medicare: 'Medicare 税减免', help: '学生贷款还款比例', mls: 'Medicare 附加税',

@@ -116,6 +116,7 @@ export default {
   calc: {
     h2: 'Work out your own numbers',
     intro: 'Savings here are net: after fees, interest and the payment at the end, compared with owning the same car another way.',
+    printed: 'Printed from {site}. Rules checked on {checked}, with tax rates for {taxYear}.',
     inputs: 'Your details',
     hasQuote: { label: 'Do you have a quote?', false: 'No, estimate it', true: 'Yes, use it' },
     quotePayment: { label: 'Lease payment on the quote', hint: 'How much {per}, without GST. The lease or finance line only, not running costs or fees' },
@@ -352,7 +353,6 @@ export default {
   sources: {
     h2: 'Where the figures come from',
     note: 'Checked on {checked}. Tax rates are for {taxYear}. Dollar examples on this page come from the calculator.',
-    date: '23 December 2026',
     official: 'Government websites', others: 'Other websites',
     items: {
       tax: 'Income tax rates for residents', lito: 'Low income tax offset', medicare: 'Medicare levy reduction', help: 'Study loan repayment rates', mls: 'Medicare levy surcharge',

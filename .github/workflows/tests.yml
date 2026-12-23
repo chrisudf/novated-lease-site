@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Mondays at 8am in Brisbane. One test fails once the rules are due to be checked again.
+  schedule:
+    - cron: "0 22 * * 0"
 
 permissions:
   contents: read

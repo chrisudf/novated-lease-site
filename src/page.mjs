@@ -1,7 +1,7 @@
 // The whole page as one HTML string, for one language.
 import { compute, payLines, statutoryRate, withDefaults } from './calc.mjs';
 import { CHOICES, RANGES } from './fields.mjs';
-import { DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR } from './rules.mjs';
+import { CHECKED, DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR } from './rules.mjs';
 import en from './text/en.mjs';
 import { LIMITS, bars, count, fill, money, payslip, results } from './view.mjs';
 
@@ -33,6 +33,12 @@ const HILLS = `<svg class="hills" viewBox="0 0 1440 260" preserveAspectRatio="xM
 <path fill="#6fb2d8" d="M236 70 252 74 300 128 372 176 440 190 520 194 330 210 262 150 248 108ZM578 78 588 96 594 134 612 172 640 192 600 204 584 150ZM900 156 940 176 1010 190 930 200 908 176ZM1206 78 1232 104 1256 154 1290 180 1440 192 1270 206 1222 160 1200 118 1182 84Z"/>
 <path fill="#5a9fc8" d="M0 222C160 200 300 214 460 224 640 234 760 206 940 212 1120 218 1280 232 1440 214V260H0Z"/>
 <path fill="#2f6f98" d="M0 244C240 230 480 246 720 242 960 238 1200 250 1440 240V260H0Z"/></svg>`;
+
+// A date from rules.mjs the way each language writes it: 23 December 2026, 2026 年 12 月 23 日.
+function day(iso, code) {
+  const text = new Intl.DateTimeFormat(code === 'en' ? 'en-AU' : code, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
+  return code === 'en' ? text : text.replace(/\D/g, ' $& ').trim(); // spaces around 年, 月 and 日, as elsewhere in the Chinese
+}
 
 const energyHint = (t) => Object.fromEntries(Object.entries(t.calc.energy.hint)
   .map(([carType, text]) => [carType, fill(text, { price: FUEL.price, litres: FUEL[carType] })]));
@@ -142,8 +148,9 @@ export function page(t, { root, otherHref }) {
     super: money(r.superLost),
     rate: r.input.rate,
     loanRate: r.input.loanRate,
-    checked: t.sources.date,
+    checked: day(CHECKED, t.code),
     taxYear: TAX_YEAR,
+    site: t.site,
   };
   const say = (text) => fill(text, values);
   const strong = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, `<b>${v}</b>`]));
@@ -238,7 +245,7 @@ ${SYMBOLS}
   <div class="thirds">${fbt.rate.map((x) => `<div><h3>${x.title}</h3><p>${say(x.text)}</p></div>`).join('')}</div>
 </section>
 <section class="band sky" id="calculator">
-  <div class="head"><h2>${calc.h2}</h2><p class="intro">${calc.intro}</p></div>
+  <div class="head"><h2>${calc.h2}</h2><p class="intro">${calc.intro}</p><p class="printed">${say(calc.printed)}</p></div>
   <div class="sheet">
     <div class="inputs">${form(t)}<a class="mini" href="#results"><span id="r-mini">${out.mini}</span> <b>${calc.details}</b></a></div>
     <div class="results" id="results">
@@ -249,6 +256,7 @@ ${SYMBOLS}
       <div class="take"><p><button type="button" id="copy-link">${t.out.take.link}</button> <button type="button" id="print">${t.out.take.print}</button> <span id="copied" role="status"></span></p><small>${t.out.take.note}</small></div>
       <div id="r-slip">${out.slip}</div>${fold('bills')}${fold('parts')}<div class="stack">${fold('totals')}${fold('end')}</div>${fold('terms', true)}${fold('leave', true)}${fold('other', true)}${fold('workings')}
       <details class="fold" open><summary><h4>${t.out.left.title}</h4></summary>${list(t.out.left.items)}</details>
+      <p class="note wide advice">${footer.text}</p>
     </div>
     <p class="hide" id="live" aria-live="polite"></p>
   </div>

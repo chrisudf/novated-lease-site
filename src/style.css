@@ -254,7 +254,7 @@ button:hover { background: #fff; }
 dl { display: grid; }
 dl div { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: 4px 28px; padding-block: 14px; border-top: 1px solid var(--line); }
 dt { font-weight: 600; }
-.mini { display: none; }
+.mini, .printed { display: none; }
 
 /* Risks */
 .risks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(32px, 6vw, 88px); margin-top: clamp(28px, 4vw, 52px); }
@@ -378,10 +378,11 @@ footer p:first-child { max-width: 46em; }
   @page { margin: 14mm; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body { font-size: 10.5pt; line-height: 1.45; }
-  .bar, .skip, main > .band:not(#calculator), .take, .mini, .foot, footer p + p, summary::before,
+  .bar, .skip, main > .band:not(#calculator), .take, .mini, .foot, .advice, footer p + p, summary::before,
   form :is(summary, small, input[type=range]), .seg label:not(:has(:checked)) { display: none !important; }
   .band, footer.band { padding: 0; background: none; color: inherit; }
   #calculator .head { margin-bottom: 6mm; }
+  .printed { display: block; margin-top: 2mm; color: var(--soft); }
   .sheet, .inputs, form, .group, .quoted { display: block; padding: 0; margin: 0; background: none; }
   form { position: static; columns: 2; column-gap: 10mm; margin-bottom: 8mm; }
   form :is(.seg, .amount) { display: flex; justify-content: space-between; align-items: baseline; gap: 6mm; padding-block: 1mm; border-bottom: 1px solid var(--line); break-inside: avoid; }
