@@ -995,6 +995,8 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   #ask > .read { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(32px, 6vw, 96px); }
   #ask > .read div:nth-child(2) { border: 0; padding-top: 0; }
 }
-#r-totals small { display: block; font-weight: 400; color: var(--soft); }
+#r-totals small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 3px; font-size: 13px; line-height: 1.5; font-weight: 400; }
+#r-totals small a { color: var(--blue); }
+@media screen and (min-width: 1101px) { #r-totals small { margin-top: -2px; } }
 /* The Chinese price label takes two lines here, so its neighbour keeps the same height. */
 @media (max-width: 359px) { :lang(zh) .pair .amount > label { display: grid; align-items: end; min-height: 38px; } }

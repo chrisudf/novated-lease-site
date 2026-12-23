@@ -115,7 +115,7 @@ ${choice('years')}
   <section class="form-section" id="vehicle-settings">
     <h2>${lite.car}</h2>
     <small>${c.carType.hint}</small>
-    <div class="pair">${amount('km')}${amount('insurance')}</div>
+    ${pair('km','insurance')}${amount('energy')}${amount('service')}${amount('rego')}
 ${options('electric-settings', d.detailsPower, `${choice('charging')}<small>${d.powerNote}</small>
   <div id="tariffs"><small>${d.mixHelp}</small>${pair('power','homePrice')}${pair('publicShare','publicPrice')}${pair('solarShare','solarPrice')}</div>
   ${amount('actualEnergy')}<small id="r-power">${initial.power}</small>`)}
@@ -153,8 +153,7 @@ ${hint('start', c.start.hint)}<small class="error" id="start-error" role="alert"
   <div id="fees" class="pair">${amount('setupFee')}${amount('adminFee')}</div>
   ${amount('onRoad')}
 </div>
-${group('running', amount('energy') + amount('service'))}
-${options('tax-settings', d.detailsGST, `<small>${d.gstHelp}</small>${pair('rego','ctp')}${pair('regoGST','ctpGST')}${amount('insuranceGST')}`)}
+${options('tax-settings', d.detailsGST, `<small>${d.gstHelp}</small>${amount('ctp')}${pair('regoGST','ctpGST')}${amount('insuranceGST')}`)}
 ${group('you', tick('family') + amount('partner') + amount('children'))}
 </details>
 <p class="foot"><small>${c.privacy}</small></p>

@@ -377,8 +377,16 @@ test('the cash total says that it includes running costs, and its two parts add 
   for (const [name, title] of [['index.html', 'including running costs'], ['zh/index.html', '含养车费']]) {
     const part = pages[name].split('id="r-totals-title"')[1].split('</ul>')[0];
     assert.ok(part.includes(title), name);
-    const [, split, total] = part.match(/<small>([^<]+)<\/small>.*?<em>([^<]+)<\/em>/);
+    const [, total, split] = part.match(/<em>([^<]+)<\/em><small><span>([^<]+)<\/span>/);
     const [price, running] = split.match(/\$[\d,]+/g).map((x) => Number(x.replace(/[$,]/g, '')));
     assert.equal(price + running, Number(total.replace(/[$,]/g, '')), name);
+  }
+});
+
+test('every running cost is set in the section that the cash total links to', () => {
+  for (const name of ['index.html', 'zh/index.html']) {
+    assert.ok(pages[name].includes('<a href="#vehicle-settings">'), name);
+    const section = pages[name].split('id="vehicle-settings"')[1].split('</section>')[0];
+    for (const field of ['km', 'energy', 'insurance', 'service', 'rego']) assert.ok(section.includes(`name="${field}"`), `${name}: ${field}`);
   }
 });

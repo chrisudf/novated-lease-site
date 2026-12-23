@@ -46,7 +46,7 @@ export function bars(rows, full) {
     const left = ((Math.min(r.value, 0) - low) / span) * 100;
     const width = (Math.abs(r.value) / span) * 100;
     const kind = r.kind ?? (r.value < 0 ? 'minus' : 'plus');
-    return `<li class="${kind}"><span>${r.label}</span><i aria-hidden="true"><b style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></b></i><em>${r.text ?? money(r.value)}</em></li>`;
+    return `<li class="${kind}"><span>${r.label}</span><i aria-hidden="true"><b style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></b></i><em>${r.text ?? money(r.value)}</em>${r.note ? `<small>${r.note}</small>` : ''}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -214,10 +214,9 @@ function totals(r, t) {
     x.kind = n ? 'other' : 'best';
     if (!n) x.label += ` · ${t.ui.cheapest}`;
   });
-  if (!r.input.earnRate) {
-    cash.label += `<small>${fill(o.cashSplit, { price: money(r.input.price), term: count(t.years, r.input.years),
-      running: money(Math.round(cash.value) - Math.round(r.input.price)) })}</small>`;
-  }
+  const split = r.input.earnRate ? '' : `<span>${fill(o.cashSplit, { price: money(r.input.price), term: count(t.years, r.input.years),
+    running: money(Math.round(cash.value) - Math.round(r.input.price)) })}</span> `;
+  cash.note = `${split}<a href="#vehicle-settings">${o.setRunning}</a>`;
   const note = r.input.earnRate && r.input.valuation === 'future' ? fill(t.ui.d.futureNote, {rate:r.input.earnRate})
     : r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
   return [fill(t.ui.period, { term: count(t.years, r.input.years) }) + (r.input.earnRate ? ' · ' + basis(r, t.ui) : ''), `${bars(rows)}<p class="note">${note}</p>`];
