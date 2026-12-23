@@ -100,7 +100,7 @@ export default {
     petrolAfter: '一般都用最后这种办法。这 {benefit} 大部分照样拿来付租金和养车，另外 {postTaxGst} 是要交的 GST，但都省不了所得税。所以油车一年只有 {petrolPreTax} 从税前扣，同样价钱的电车有 {evPreTax}。',
     petrolNote: '福利税 = 应税福利 × {grossUp} × {fbtRate}%。公务用得多的话，也可以按行车记录算。',
     datesTitle: '电车算多少，看哪天签约',
-    datesCaption: '每年算作应税福利的部分，占车价的比例',
+    datesCaption: '每年有车价的百分之几算作应税福利。车价不含上路费用',
     law: '现行规则', bill: '法案，还没有立法', signed: '签约时间',
     when: { now: '2027\u00a0年 4\u00a0月之前', 2027: '2027\u00a0年 4\u00a0月到 2029\u00a0年 3\u00a0月', 2029: '2029\u00a0年 4\u00a0月起' },
     kinds: ['电车，{cap} 以下', '电车，{cap} 到 {lct}', '电车，{lct} 以上', '混动和油车'],

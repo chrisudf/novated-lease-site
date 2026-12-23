@@ -100,7 +100,7 @@ export default {
     petrolAfter: 'Leases are normally set up the last way. Most of that {benefit} still pays for the lease and the bills, and {postTaxGst} of it is GST, but none of it saves income tax. So a petrol car has only {petrolPreTax} a year taken before tax, against {evPreTax} for an electric car at the same price.',
     petrolNote: 'The tax is the benefit × {grossUp} × {fbtRate}%. If you drive a lot for work, the benefit can be worked out from a logbook instead.',
     datesTitle: 'Electric cars, by signing date',
-    datesCaption: 'Share of the price that counts as a taxable benefit each year',
+    datesCaption: 'Share of the price, without on-road costs, that counts as a taxable benefit each year',
     law: 'Rules today', bill: 'Proposed, not law yet', signed: 'Lease signed',
     when: { now: 'Before April 2027', 2027: 'April 2027 to March 2029', 2029: 'From April 2029' },
     kinds: ['Electric, up to {cap}', 'Electric, {cap} to {lct}', 'Electric, over {lct}', 'Hybrid, petrol or diesel'],
