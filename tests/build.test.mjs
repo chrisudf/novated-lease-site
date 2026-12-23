@@ -372,3 +372,13 @@ test('the rate disclosure starts collapsed and links to the study in both langua
     assert.match(source, /476.*9\.6%/);
   }
 });
+
+test('the cash total says that it includes running costs, and its two parts add up', () => {
+  for (const [name, title] of [['index.html', 'including running costs'], ['zh/index.html', '含养车费']]) {
+    const part = pages[name].split('id="r-totals-title"')[1].split('</ul>')[0];
+    assert.ok(part.includes(title), name);
+    const [, split, total] = part.match(/<small>([^<]+)<\/small>.*?<em>([^<]+)<\/em>/);
+    const [price, running] = split.match(/\$[\d,]+/g).map((x) => Number(x.replace(/[$,]/g, '')));
+    assert.equal(price + running, Number(total.replace(/[$,]/g, '')), name);
+  }
+});

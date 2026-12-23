@@ -316,7 +316,7 @@ export default {
     tail: "Residual incl. GST",
     reserve: "Set aside {sum} {per}",
     cashFlow: "Budget {sum} {per} for the pay drop, residual and a tax-time buffer of {due}. The residual is already in the total.",
-    period: "Total cost over {term}",
+    period: "Total cost over {term}, including running costs",
     cheapest: "Lowest",
     balance: "Lease and cash break even at about {rate}% annual earnings.",
     offset: "Try a 6% offset",
@@ -489,6 +489,7 @@ export default {
     totals: {
       title: 'Total cost over {years}, with the car yours at the end',
       novated: 'Novated lease', loan: 'Car loan at {loanRate}%', cash: 'Paying cash',
+      cashSplit: 'Car {price} + {term} of running costs {running}',
       note: 'The lease includes the residual. What your cash could have earned elsewhere is not counted. To include it, enter an offset rate under “Compare how you pay”.',
       noteEarn: 'The lease includes the residual. Each total is in today’s money: what you would have to set aside now, earning {earnRate}% a year, to meet the payments as they fall due.',
     },

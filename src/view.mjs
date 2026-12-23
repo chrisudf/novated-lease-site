@@ -206,11 +206,18 @@ function totals(r, t) {
   const rows = ['novated', 'loan', 'cash'].map((k) => ({
     label: fill(o[k], { loanRate: r.input.loanRate }), value: r.totals[k], kind: k === 'novated' ? 'plus' : 'other',
   }));
+  // Nobody expects a cash price to include years of running costs, so its two parts are spelled out.
+  // With an offset rate the total is a value at one date, and these would not add up to it.
+  const cash = rows.at(-1);
   rows.sort((a, b) => a.value - b.value);
   rows.forEach((x, n) => {
     x.kind = n ? 'other' : 'best';
     if (!n) x.label += ` · ${t.ui.cheapest}`;
   });
+  if (!r.input.earnRate) {
+    cash.label += `<small>${fill(o.cashSplit, { price: money(r.input.price), term: count(t.years, r.input.years),
+      running: money(Math.round(cash.value) - Math.round(r.input.price)) })}</small>`;
+  }
   const note = r.input.earnRate && r.input.valuation === 'future' ? fill(t.ui.d.futureNote, {rate:r.input.earnRate})
     : r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
   return [fill(t.ui.period, { term: count(t.years, r.input.years) }) + (r.input.earnRate ? ' · ' + basis(r, t.ui) : ''), `${bars(rows)}<p class="note">${note}</p>`];
