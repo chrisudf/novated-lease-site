@@ -651,6 +651,16 @@ export default {
     },
   },
 
+  about: {
+    h2: '关于本站',
+    who: '谁做的',
+    whoText: '本站由 {studio} 制作。我们是布里斯班的独立工作室，做网站、应用和 AI 工具。',
+    interest: '和租约没有利益关系',
+    interestText: 'nomad403 和任何 novated lease 公司、贷款机构或中介都没有利益关系。我们不卖租约，也不代办，不收佣金、介绍费或广告费。',
+    contact: '有疑问或发现错误',
+    contactText: '请发邮件到 {email}。如果觉得哪个数字不对，请写上你填了什么、觉得应该是多少。我们不能就你个人的税务或财务情况给建议。',
+  },
+
   footer: {
     text: '本站只提供一般信息，没有考虑你的个人情况，不构成税务、理财或信贷建议。签约之前，请先咨询注册税务代理（registered tax agent）。',
     top: '回到顶部',

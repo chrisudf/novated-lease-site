@@ -651,6 +651,16 @@ export default {
     },
   },
 
+  about: {
+    h2: 'About this site',
+    who: 'Who runs it',
+    whoText: 'This site is made by {studio}, an independent studio in Brisbane that builds websites, apps and AI tools.',
+    interest: 'No ties to the industry',
+    interestText: 'nomad403 has no financial ties to any novated lease company, lender or broker. It doesn’t sell or arrange leases, and it isn’t paid commission, referral fees or advertising fees.',
+    contact: 'Questions or mistakes',
+    contactText: 'Email {email}. If a number looks wrong, say what you entered and what you expected to see. We can’t advise on your own tax or finances.',
+  },
+
   footer: {
     text: 'General information only. It doesn’t take your circumstances into account and is not tax, financial or credit advice. Talk to a registered tax agent before you sign a lease.',
     top: 'Back to top',
