@@ -51,6 +51,11 @@ export const FBT = { statutory: 0.2, rate: 0.47, grossUpType1: 2.0802, grossUpTy
 // paragraphs 5.43–5.45. Passed the House on 29 October 2026, still before the Senate: not law.
 export const EV_BILL = { priceCap: 75000, discounted: 0.15 };
 
+// ATO, "Division 293 tax on concessional contributions by high-income earners", updated
+// 24 August 2026: once income and before-tax super contributions together pass $250,000, the
+// contributions above that line are taxed another 15%. Income here includes the reportable amount.
+export const DIV293 = { over: 250000, rate: 0.15 };
+
 // Services Australia, "Meeting the income test for Parental Leave Pay", updated 1 July 2026: the
 // most a person, or else their family, can have had in adjusted taxable income in 2025–26, the year
 // tested for a birth or claim in 2026–27. Reportable fringe benefits count in full.
@@ -140,6 +145,7 @@ export const SOURCES = {
   super: 'https://www.ato.gov.au/businesses-and-organisations/super-for-employers/paying-super-on-payday/what-payments-are-qualifying-earnings',
   ccs: 'https://www.servicesaustralia.gov.au/your-income-can-affect-child-care-subsidy?context=41186',
   ati: 'https://www.servicesaustralia.gov.au/what-adjusted-taxable-income',
+  div293: 'https://www.ato.gov.au/individuals-and-families/super-for-individuals-and-families/super/growing-and-keeping-track-of-your-super/caps-limits-and-tax-on-super-contributions/division-293-tax-on-concessional-contributions-by-high-income-earners',
   plp: 'https://www.servicesaustralia.gov.au/meeting-income-test-for-parental-leave-pay-for-child-born-or-adopted-from-1-july-2023',
   plpPay: 'https://www.servicesaustralia.gov.au/getting-your-parental-leave-pay-for-child-born-or-adopted-from-1-july-2023',
   leave: 'https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/fringe-benefits-tax/types-of-fringe-benefits/fbt-on-cars-other-vehicles-parking-and-tolls/fbt-on-plug-in-hybrid-electric-vehicles',

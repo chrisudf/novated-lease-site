@@ -1,6 +1,6 @@
 import {
   TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, LIKELY_RATES, QUOTES, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, DIV293, LIKELY_RATES, QUOTES, RUNNING,
 } from './rules.mjs';
 import { RANGES } from './fields.mjs';
 
@@ -22,6 +22,12 @@ export function medicareLevy(taxable) {
 }
 
 const taxAndLevy = (taxable) => incomeTax(taxable) + medicareLevy(taxable);
+
+// Division 293 tax: 15% of the before-tax super contributions that sit above the line once they
+// are stacked on top of income.
+export function division293(income, contributions) {
+  return DIV293.rate * Math.max(0, Math.min(contributions, income + contributions - DIV293.over));
+}
 
 export function helpRepayment(repaymentIncome) {
   const b = HELP.find((x) => repaymentIncome > x.over);
@@ -223,6 +229,12 @@ export function compute(input) {
   };
 
   const afterTaxTime = helpAfter - helpWithheld + surchargeExtra;
+  // Division 293 counts the reportable amount as income, so an exempt car can lift it and a
+  // petrol car lower it. Only the employer's contributions on this salary are known here, and the
+  // ATO bills it apart from the tax return, where it can be paid out of super. So it is shown, and
+  // left out of the totals.
+  const div293Before = division293(i.salary, superOn(i.salary));
+  const div293After = division293(taxable + reportable, superOn(i.superOnReduced ? taxable : i.salary));
   // The surcharge and the private health rebate go by steps of income, and the reportable amount
   // can lift the visitor over one. The highest step crossed, if any.
   const incomeAfter = taxable + reportable;
@@ -248,6 +260,7 @@ export function compute(input) {
     savedAYear: { vsLoan: (loan - novated) / i.years, vsCash: (cash - novated) / i.years },
     breakdown,
     superLost,
+    div293: { before: div293Before, after: div293After, change: div293After - div293Before },
     // How much more the lease payments come to than at the middle rate of the survey.
     quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle) * payments } : null,
     luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,

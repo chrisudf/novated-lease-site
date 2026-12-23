@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   incomeTax, medicareLevy, helpRepayment, surcharge, leasePayment, impliedRate, leaseBalance, loanPayment,
-  statutoryRate, luxuryAdjustment, compute, repeatPayment, terms, payLines, roundTogether,
+  statutoryRate, luxuryAdjustment, compute, repeatPayment, terms, payLines, roundTogether, division293,
 } from '../src/calc.mjs';
 import { RUNNING } from '../src/rules.mjs';
 
@@ -361,4 +361,25 @@ test('a residual of more than four fifths of the car is taken for a slip', () =>
   assert.equal(flagged({ quoteResidual: 50000 }), true);
   assert.equal(flagged({ quoteResidual: 70000 }), false); // more than the car costs: said another way
   assert.equal(compute({ hasQuote: true, quoteResidual: 70000 }).flags.residualOdd, true);
+});
+
+test('Division 293 tax is 15% of the contributions above $250,000, and the car can move it', () => {
+  // The tax office's own example: $15,000 of contributions, $5,000 of them above the line.
+  near(division293(240000, 15000), 750);
+  assert.equal(division293(200000, 30000), 0);
+  near(division293(400000, 30000), 4500); // never more than 15% of the contributions
+  // Nothing to say at the example salary.
+  assert.deepEqual(compute({}).div293, { before: 0, after: 0, change: 0 });
+  // An exempt car: the reportable amount is more than the salary given up, so the tax goes up.
+  const ev = compute({ salary: 220000 });
+  near(ev.div293.before, 0);
+  near(ev.div293.after, 0.15 * (ev.taxable + ev.reportable + 220000 * 0.12 - 250000));
+  assert.ok(ev.div293.after > 200);
+  // A petrol car has nothing reportable, so the lower taxable income brings it down.
+  const petrol = compute({ salary: 240000, carType: 'petrol' });
+  near(petrol.div293.change, -0.15 * petrol.preTax);
+  // It is shown, and stays out of the comparison.
+  const quiet = compute({ salary: 215000 });
+  near(ev.savedAYear.vsLoan, quiet.savedAYear.vsLoan);
+  assert.ok(Math.abs(sum(ev.breakdown) - ev.savedAYear.vsLoan) < 0.01);
 });

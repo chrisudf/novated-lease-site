@@ -53,6 +53,18 @@ test('both pages give the income limits for Parental Leave Pay that are in the r
   assert.ok(pages['index.html'].includes(shown(Math.round(r.incomeTest.after))));
 });
 
+test('Division 293 tax is mentioned only to someone it reaches', () => {
+  for (const t of [en, zh]) {
+    const shown = (input) => results(compute(input), t);
+    assert.ok(!shown({}).notices.includes('293') && !shown({}).other.includes('293'));
+    assert.ok(shown({ salary: 220000 }).notices.includes('$250,000'));
+    assert.ok(shown({ salary: 220000 }).other.includes('+$241'));
+    // Lower with a petrol car: a line under the other effects, and no notice.
+    assert.ok(!shown({ salary: 240000, carType: 'petrol' }).notices.includes('293'));
+    assert.ok(shown({ salary: 240000, carType: 'petrol' }).other.includes('−$1,005'));
+  }
+});
+
 test('every module the browser asks for is copied to the site', async () => {
   for (const file of files.filter((x) => x.endsWith('.mjs'))) {
     const wanted = [...(await read(file)).matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]);

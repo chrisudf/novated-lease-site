@@ -1,6 +1,6 @@
 // Turns a calculation into HTML. build.mjs uses it for the example, app.mjs for the visitor's numbers.
 import { payLines, roundTogether, terms } from './calc.mjs';
-import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
+import { CAR_LIMIT, CCS_STEP, DIV293, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
 
 export function money(n) {
   const r = Math.round(n);
@@ -27,6 +27,7 @@ export const LIMITS = {
   cap: money(EV_BILL.priceCap),
   ccsStep: money(CCS_STEP),
   superBase: money(SUPER_BASE),
+  div293Over: money(DIV293.over),
   plp: money(PARENTAL_PAY.single),
   plpFamily: money(PARENTAL_PAY.family),
   quotes: QUOTES.count,
@@ -106,7 +107,7 @@ function notices(r, t) {
     ...LIMITS, pct: Math.round(r.flags.heavy * 100), adjustment: money(r.luxuryAdjustment),
     gap: money(Math.abs(r.luxuryGap)), onRoad: money(r.input.onRoad),
     before: money(r.input.salary), after: money(r.incomeTest.after), step: money(r.incomeTest.step),
-    due: money(r.taxTime.total), fbt: money(r.fbt),
+    due: money(r.taxTime.total), fbt: money(r.fbt), div293: money(r.div293.change),
   };
   return [
     r.flags.lowResidual && ['bad', n.lowResidual],
@@ -116,6 +117,7 @@ function notices(r, t) {
     Math.round(r.fbt) > 0 && ['', n.fbtLeft],
     r.flags.nearLuxuryLimit && (r.flags.overLuxuryLimit ? ['', n.nearOver] : ['bad', n.nearUnder]),
     Math.round(r.taxTime.total) > 0 && ['', n.taxTime],
+    Math.round(r.div293.change) > 0 && ['', n.div293],
     r.incomeTest.step && r.input.hospitalCover && ['', n.rebateStep],
     r.flags.bill && ['', n.bill],
     r.flags.overCarLimit && ['', n.overCarLimit],
@@ -183,6 +185,7 @@ function other(r, t) {
     [o.income, signed(r.incomeTest.change), fill(o.incomeText, LIMITS)],
     r.input.help && [o.help, signed(r.helpExtra), pick(r.helpExtra, o.helpMore, o.helpLess, o.helpSame) + due],
     !r.input.hospitalCover && [o.surcharge, signed(r.taxTime.surcharge), pick(r.taxTime.surcharge, o.surchargeMore, o.surchargeLess, o.surchargeSame)],
+    (r.div293.before > 0 || r.div293.after > 0) && [o.div293, signed(r.div293.change), pick(r.div293.change, o.div293More, o.div293Less, o.div293Same)],
     [o.super, fill(o.superYear, { amount: money(-r.superLost) }), Math.round(r.superLost) ? o.superText : fill(o.superNone, LIMITS)],
   ].filter(Boolean);
   return [o.title, `<dl>${rows.map(([name, amount, text]) => `<div><dt>${name}</dt><dd><strong>${amount}</strong> ${text}</dd></div>`).join('')}</dl>`];
