@@ -1,6 +1,6 @@
 import {
   TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, LIKELY_RATE, QUOTES, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, LIKELY_RATES, QUOTES, RUNNING,
 } from './rules.mjs';
 import { RANGES } from './fields.mjs';
 
@@ -45,11 +45,12 @@ export function leasePayment(financed, residual, months, yearlyRate) {
 }
 
 // The yearly rate that a quoted payment works out at, or NaN when none fits. The payment goes up
-// with the rate, so halving the range closes in on it.
-export function impliedRate(financed, residual, months, payment) {
+// with the rate, so halving the range closes in on it. An interest-free quote is 0%, and so is one
+// that falls short of it by no more than `slack`, which is what rounding the quote can take off.
+export function impliedRate(financed, residual, months, payment, slack = 0) {
   let [low, high] = [0, RANGES.rate[1]];
   const tooLow = (rate) => leasePayment(financed, residual, months, rate) < payment;
-  if (!tooLow(low) || tooLow(high)) return NaN;
+  if (leasePayment(financed, residual, months, low) > payment + slack || tooLow(high)) return NaN;
   for (let k = 0; k < 40; k++) {
     const middle = (low + high) / 2;
     if (tooLow(middle)) low = middle; else high = middle;
@@ -126,7 +127,9 @@ export function compute(input) {
   const residualOdd = i.hasQuote && exGst(i.quoteResidual) >= financed;
   const residual = i.hasQuote && !residualOdd ? exGst(i.quoteResidual) : smallest;
   const typed = i.hasQuote && !residualOdd && i.quotePayment !== undefined;
-  const quotedRate = typed ? impliedRate(financed, residual, months, (i.quotePayment * i.payPeriods * i.years) / payments) : NaN;
+  // A quote may be rounded to the dollar, which moves each pay by up to 50 cents.
+  const perMonth = (i.payPeriods * i.years) / payments;
+  const quotedRate = typed ? impliedRate(financed, residual, months, i.quotePayment * perMonth, 0.5 * perMonth) : NaN;
   const quoted = !Number.isNaN(quotedRate);
   if (quoted) i.rate = quotedRate;
   const payment = leasePayment(financed, residual, months, i.rate);
@@ -280,11 +283,16 @@ export function compute(input) {
   };
 }
 
-// The payment on a quote after a change in how often the visitor is paid. One that fitted is turned
-// into the new period. One that didn't was probably typed for the new period already, so it stays.
+// The payment on a quote after a change in how often the visitor is paid. It is turned into the
+// new period, unless it was an unlikely quote for the old one and is a likely one for the new one
+// as it stands: then it was typed for the new period already.
 export function repeatPayment(input, payPeriods) {
-  const { quote, input: before } = compute({ ...input, hasQuote: true });
-  return quote && quote.rate <= LIKELY_RATE ? (input.quotePayment * before.payPeriods) / payPeriods : input.quotePayment;
+  const likely = (periods) => {
+    const { quote } = compute({ ...input, hasQuote: true, payPeriods: periods });
+    return quote !== null && quote.rate >= LIKELY_RATES[0] && quote.rate <= LIKELY_RATES[1];
+  };
+  const before = withDefaults(input).payPeriods;
+  return !likely(before) && likely(payPeriods) ? input.quotePayment : (input.quotePayment * before) / payPeriods;
 }
 
 // The same car and salary over each lease length. A quote covers its own length only, so the

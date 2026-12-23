@@ -104,6 +104,30 @@ test('a payment follows a change in how often the visitor is paid', () => {
   }
   // A cheap monthly quote read as a fortnight comes to 38%, which no real quote does.
   assert.equal(repeatPayment({ quotePayment: 942 }, 12), 942);
+  // A dear quote is still a quote. At 26% a fortnight's payment would be a month's at under 2%,
+  // which is no likelier, so it is turned.
+  const dear = compute({ rate: 26 }).rentals / 130;
+  near(compute({ hasQuote: true, quotePayment: dear }).input.rate, 26, 0.001);
+  near(repeatPayment({ quotePayment: dear }, 12), (dear * 26) / 12, 0.001);
+  near(compute({ hasQuote: true, payPeriods: 12, quotePayment: repeatPayment({ quotePayment: dear }, 12) }).input.rate, 26, 0.001);
+  // With a residual that cannot be right the payment has no rate, and it still follows the period.
+  near(repeatPayment({ quotePayment: 446.35, quoteResidual: 300000 }, 12), 967.09, 0.01);
+});
+
+test('an interest-free quote is 0%, even after rounding, and not a mistake', () => {
+  const free = compute({ rate: 0.1 });
+  const exact = leasePayment(free.financed, free.residual, 60, 0);
+  near(impliedRate(free.financed, free.residual, 60, exact), 0, 1e-6);
+  assert.ok(Number.isNaN(impliedRate(free.financed, free.residual, 60, exact - 0.01)));
+  near(impliedRate(free.financed, free.residual, 60, exact - 0.01, 0.02), 0, 1e-6);
+  const aPay = (exact * 58) / 130;
+  for (const quotePayment of [aPay, Math.floor(aPay * 100) / 100, Math.round(aPay)]) {
+    const r = compute({ hasQuote: true, quotePayment });
+    assert.equal(r.flags.quoteOdd, false, quotePayment);
+    near(r.input.rate, 0, 0.01);
+  }
+  // A dollar under that is less than the car costs, which no lease is.
+  assert.equal(compute({ hasQuote: true, quotePayment: Math.round(aPay) - 1.5 }).flags.quoteOdd, true);
 });
 
 test('ending a lease early is shown at its full price, and at the least it can come to', () => {
