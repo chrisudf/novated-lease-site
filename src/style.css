@@ -871,6 +871,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 
   .references { margin: 0; border-top: 0; padding-block: 14px 0; }
   .references > summary { border-bottom: 1px solid var(--hairline); padding-bottom: 10px; }
+  #sources { margin-bottom: 0; padding-bottom: 32px; } /* a margin here would show as a white strip */
   #about { padding-block: 28px var(--group-space); font-size: 15px; }
   #about h2 { font-size: 22px; }
   #about .basics { margin-top: 18px; }
