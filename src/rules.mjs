@@ -79,6 +79,8 @@ export const COMPANY_TAX = 0.3;
 // Most quotes start payments two months in and take them at the start of the month.
 // Same definition as the rate survey behind the default rate below.
 export const DEFERRED_MONTHS = 2;
+// The longest gap before the first payment that a quote with a number of payments may leave.
+export const MOST_DEFERRED = 6;
 
 // novatedlease.guide, "What are novated leases really charging?", 16 December 2026: the middle
 // rate of the quotes people posted, and the two rates that half of them sit between.
@@ -90,6 +92,7 @@ export const LIKELY_RATES = [5, 25];
 export const DEFAULTS = {
   hasQuote: false,
   quotePayment: undefined, // no guess here: it has to come from the visitor's own quote
+  quoteCount: undefined, // only for a quote that lists its monthly payments, such as 35 over three years
   carType: 'ev',
   price: 60000,
   onRoadShare: 0.05,

@@ -34,7 +34,7 @@ function fillForm(typing) {
     else el.value = i[name];
   }
   $('energy-hint').textContent = t.energyHint[i.carType];
-  $('quotePayment-hint').textContent = fill(t.paymentHint, { per: t.per[i.payPeriods] });
+  $('quotePayment-hint').textContent = fill(t.paymentHint, { per: t.per[i.quoteCount === undefined ? i.payPeriods : 12] });
   $('signing-row').hidden = i.carType !== 'ev';
   $('quote-fields').hidden = !i.hasQuote;
 }

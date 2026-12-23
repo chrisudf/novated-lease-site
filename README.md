@@ -65,6 +65,10 @@ payments at the start of each month. The amount financed is the visitor's price 
 set-up fee, so extras in the finance show up as a higher rate. If a lease has no such break, the
 real rate is a little higher than shown: 9.97% instead of 9.7% on the example.
 
+Some quotes list monthly payments and how many there are, such as 35 over three years. With that
+number filled in, the payment is read as a monthly one and the months without a payment come first.
+Up to six such months are accepted (`MOST_DEFERRED`).
+
 ## Ending a lease early
 
 The bill is set by the lease contract, and contracts differ. Easi publishes its sum: every payment

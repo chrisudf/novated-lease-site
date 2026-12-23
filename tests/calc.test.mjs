@@ -114,6 +114,40 @@ test('a payment follows a change in how often the visitor is paid', () => {
   near(repeatPayment({ quotePayment: 446.35, quoteResidual: 300000 }, 12), 967.09, 0.01);
 });
 
+test('a quote that lists its monthly payments is read with that many of them', () => {
+  // The default car over three years at 9%, with 35 payments: one month without a payment.
+  const base = compute({ years: 3 });
+  const quotePayment = leasePayment(base.financed, base.residual, 36, 9, 1);
+  for (const payPeriods of [52, 26, 12]) {
+    const r = compute({ hasQuote: true, years: 3, payPeriods, quotePayment, quoteCount: 35 });
+    near(r.input.rate, 9, 0.001);
+    near(r.rentals, quotePayment * 35, 0.01);
+    near(r.payment, quotePayment, 0.01);
+    near(repeatPayment({ quotePayment, quoteCount: 35, years: 3 }, payPeriods), quotePayment);
+  }
+  // Without the number it is taken for a payment in every month, which reads too high.
+  assert.ok(compute({ hasQuote: true, years: 3, payPeriods: 12, quotePayment }).input.rate > 9.5);
+  // 34 payments over three years is the usual two months without one, so both ways agree.
+  const usual = leasePayment(base.financed, base.residual, 36, 9);
+  near(compute({ hasQuote: true, years: 3, quotePayment: usual, quoteCount: 34 }).input.rate, 9, 0.001);
+  near(compute({ hasQuote: true, years: 3, payPeriods: 12, quotePayment: (usual * 34) / 36 }).input.rate, 9, 0.001);
+  // A payment in every month is fine too.
+  const every = leasePayment(base.financed, base.residual, 36, 9, 0);
+  near(compute({ hasQuote: true, years: 3, quotePayment: every, quoteCount: 36 }).input.rate, 9, 0.001);
+});
+
+test('a number of payments that does not fit the lease length leaves the estimate as it was', () => {
+  const plain = compute({ years: 3 });
+  const waiting = compute({ hasQuote: true, years: 3 });
+  for (const [quoteCount, odd] of [[29, true], [30, false], [36, false], [37, true]]) {
+    const r = compute({ hasQuote: true, years: 3, quotePayment: 1200, quoteCount });
+    assert.equal(r.flags.countOdd, odd, quoteCount);
+    if (odd) { assert.equal(r.quote, null); near(r.rentals, waiting.rentals); }
+  }
+  // It belongs to the quote, so without one it changes nothing.
+  assert.deepEqual(compute({ years: 3, quoteCount: 35 }).totals, plain.totals);
+});
+
 test('an interest-free quote is 0%, even after rounding, and not a mistake', () => {
   const free = compute({ rate: 0.1 });
   const exact = leasePayment(free.financed, free.residual, 60, 0);

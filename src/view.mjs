@@ -73,6 +73,7 @@ function lead(r, t, per) {
 function quote(r, t, per) {
   const o = t.out.quote;
   if (!r.input.hasQuote) return '';
+  if (r.flags.countOdd) return `<p class="bad">${fill(o.countOdd, { rate: r.input.rate })}</p>`;
   if (r.flags.residualOdd) return `<p class="bad">${fill(o.residualOdd, { rate: r.input.rate })}</p>`;
   if (r.flags.quoteOdd) return `<p class="bad">${fill(o.odd, { per, rate: r.input.rate })}</p>`;
   if (!r.quote) return `<p class="note">${fill(o.waiting, { rate: r.input.rate })}</p>`;
@@ -85,7 +86,7 @@ function quote(r, t, per) {
   const label = (x) => `<span style="left:${at(x)}%">${x}%</span>`;
   return `<h4>${fill(o.title, values)}</h4>
 <div class="scale" aria-hidden="true"><i style="left:${at(QUOTES.low)}%;width:${(at(QUOTES.high) - at(QUOTES.low)).toFixed(1)}%"></i><b style="left:${at(QUOTES.middle)}%"></b><em style="left:${at(rate)}%"></em>${[QUOTES.low, QUOTES.middle, QUOTES.high].map(label).join('')}</div>
-<p>${fill(verdict, values)}</p><p class="note">${fill(o.scale, values)}</p><p class="note">${o.note}</p>`;
+<p>${fill(verdict, values)}</p><p class="note">${fill(o.scale, values)}</p><p class="note">${r.input.quoteCount === undefined ? o.note : fill(o.noteCount, { n: r.input.quoteCount })}</p>`;
 }
 
 // The same answer in a line under the two numbers from the quote, where it was typed. On a phone
@@ -94,6 +95,7 @@ function rated(r, t, per) {
   const o = t.out.quote;
   const bad = (text) => `<span class="bad">${fill(text, { ...LIMITS, per, rate: r.input.rate })}</span>`;
   if (!r.input.hasQuote) return '';
+  if (r.flags.countOdd) return bad(o.countOdd);
   if (r.flags.residualOdd) return bad(o.residualOdd);
   if (r.flags.quoteOdd) return bad(o.odd);
   if (r.flags.highResidual) return bad(t.out.notices.highResidual);
@@ -221,8 +223,9 @@ export function results(r, t) {
     const why = t.out.notices.unaffordable;
     return { notices: `<p class="bad">${why}</p>`, mini: `<span>${why}</span>`, assumed: assumed(r, t) };
   }
+  const quotePer = r.input.quoteCount === undefined ? per : t.per[12]; // what the payment on the quote is for
   const out = {
-    lead: lead(r, t, per), quote: quote(r, t, per), rated: rated(r, t, per), notices: notices(r, t), slip: payslip(r, t),
+    lead: lead(r, t, per), quote: quote(r, t, quotePer), rated: rated(r, t, quotePer), notices: notices(r, t), slip: payslip(r, t),
     mini: mini(r, t, per), assumed: assumed(r, t),
   };
   for (const [name, make] of Object.entries(FOLDS)) [out[`${name}-title`], out[name]] = make(r, t, per);
