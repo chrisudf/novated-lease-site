@@ -120,6 +120,7 @@ export default {
     inputs: '你的情况',
     hasQuote: { label: '手上有报价单吗', false: '没有，先估算', true: '有，按报价算' },
     quotePayment: { label: '报价单上的租金', hint: '填{per}的金额，不含 GST。只填租金那一行（报价单上写 lease 或 finance），不要算上养车费用和管理费' },
+    quoteCount: { label: '每月付款的期数', unit: '期', hint: '报价单写明期数、而且比租期的月数少才填，比如 3 年只付 35 期。填了以后，上面的租金要填每月的金额。没写就留空' },
     quoteResidual: { label: '报价单上的尾款', hint: '含 GST。不改的话按最低数算，清空这一格就恢复' },
     quoteMore: '下面的落地价也要改成报价单上那辆车的。手续费、管理费和养车费用，可以在“修改其他假设”里改。',
     carType: { label: '车的类型', ev: '纯电', hybrid: '混动', petrol: '汽油或柴油', hint: '插电混动（PHEV）从 2025 年 4 月 1 日起不再免 FBT，请选“混动”。' },
@@ -149,6 +150,7 @@ export default {
     details: '看明细',
     privacy: '全部在你的设备上计算，输入的内容不会发到任何地方。',
     range: '请输入 {min} 到 {max} 之间的数字',
+    rangeWhole: '请输入 {min} 到 {max} 之间的整数',
     noscript: '计算器需要 JavaScript。现在显示的是例子的结果。',
   },
 
@@ -163,6 +165,7 @@ export default {
     quote: {
       waiting: '填上报价单上的租金，就能看到真实利率。现在还是按 {rate}% 估算。',
       odd: '报价单上的数对不上，现在还是按 {rate}% 估算。检查一下：落地价和租期是不是和报价单一样，租金是不是{per}的，有没有混进养车费用，尾款是不是含 GST。',
+      countOdd: '付款期数和租期对不上，现在仍按 {rate}% 估算。检查一下：下面的租期是不是和报价单一样，付款是不是按月。',
       residualOdd: '尾款不会比车还贵，检查一下有没有填错。改好之前，先按 {rate}% 的利率和最低尾款估算。',
       title: '这份报价折合年利率 {rate}%',
       cheap: '比四分之三的报价都便宜。和中位数的 {middle}% 相比，租期内税前一共少付 {extra}。',
@@ -171,6 +174,7 @@ export default {
       more: '比中位数的 {middle}% 贵，租期内税前一共多付 {extra}。',
       dear: '比四分之三的报价都贵，值得还价。和中位数的 {middle}% 相比，租期内税前一共多付 {extra}。',
       scale: '网友贴出过 {quotes} 份报价，蓝色是居中的一半（{low}% 到 {high}%），黑线是中位数。',
+      noteCount: '按你填的车价和手续费算出融资金额，再按每月付一次、共 {n} 期来算，第一期之前的几个月不用付。到手少的钱是摊到整个租期算的，所以可能比报价单上的低。如果融资里加了附加产品，算出来会偏高。各家算利率的方法不同，和报价单上写的可能差一点。',
       note: '按你填的车价和手续费算出融资金额，再按头两个月不付、之后每月月初付来算，多数租约是这样。如果融资里加了附加产品，或者像 Smart Leasing 和 MillarX 那样含一笔备用金，算出来会偏高。',
     },
     assumed: { usual: '现在按利率 {rate}%、每年 {km} 公里、保险 {insurance} 算', quoted: '现在按每年 {km} 公里、保险 {insurance} 算' },

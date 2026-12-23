@@ -3,6 +3,7 @@ export const RANGES = {
   price: [5000, 400000],
   salary: [20000, 1000000],
   quotePayment: [10, 50000],
+  quoteCount: [6, 60],
   quoteResidual: [100, 400000],
   rate: [0.1, 40],
   setupFee: [0, 10000],
@@ -39,6 +40,7 @@ export function accept(name, text) {
   if (!RANGES[name]) return CHOICES[name].find((x) => String(x) === text);
   const [min, max] = RANGES[name];
   const n = readNumber(text);
+  if (name === 'quoteCount' && !Number.isInteger(n)) return undefined;
   return n >= min && n <= max ? n : undefined;
 }
 

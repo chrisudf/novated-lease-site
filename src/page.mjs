@@ -58,7 +58,7 @@ function form(t) {
     const { label, unit } = c[name];
     const [min, max] = RANGES[name];
     const text = name === 'energy' ? energyHint(t)[i.carType] : c[name].hint && fill(c[name].hint, { ...LIMITS, per: t.per[i.payPeriods] });
-    return `<div class="amount" id="${name}-row"><label for="${name}">${label}</label><span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}" ${described(name, text)} data-range="${fill(c.range, { min: show(min), max: show(max) })}">${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${hint(name, text)}<small class="error" id="${name}-error" role="alert"></small></div>`;
+    return `<div class="amount" id="${name}-row"><label for="${name}">${label}</label><span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}" ${described(name, text)} data-range="${fill(name === 'quoteCount' ? c.rangeWhole : c.range, { min: show(min), max: show(max) })}">${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${hint(name, text)}<small class="error" id="${name}-error" role="alert"></small></div>`;
   };
   const tick = (name) => `<label class="tick"><input type="checkbox" name="${name}"${i[name] ? ' checked' : ''}><span>${c[name].label}</span></label>`;
   const group = (name, body) => `<fieldset class="group"><legend>${c.groups[name]}</legend>${body}</fieldset>`;
@@ -66,7 +66,7 @@ function form(t) {
   return `<form id="form" aria-label="${c.inputs}" novalidate>
 <noscript><p class="notice">${c.noscript}</p></noscript>
 ${choice('hasQuote')}
-<div class="quoted" id="quote-fields" hidden>${amount('quotePayment')}${amount('quoteResidual')}<p class="rated" id="r-rated"></p><small>${c.quoteMore}</small></div>
+<div class="quoted" id="quote-fields" hidden>${amount('quotePayment')}${amount('quoteCount')}${amount('quoteResidual')}<p class="rated" id="r-rated"></p><small>${c.quoteMore}</small></div>
 ${choice('carType', c.carType.hint)}
 ${amount('price', [20000, 150000, 1000])}
 ${amount('salary', [40000, 300000, 1000])}

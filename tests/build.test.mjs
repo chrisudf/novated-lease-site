@@ -9,7 +9,7 @@ import { CHOICES, RANGES, accept, fromLink, fromQuery, readNumber } from '../src
 import { CHECKED, PARENTAL_PAY, REVIEW_BY, SOURCES } from '../src/rules.mjs';
 import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
-import { results } from '../src/view.mjs';
+import { fill, results } from '../src/view.mjs';
 
 const read = (file) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const app = await read('app.mjs');
@@ -232,6 +232,21 @@ test('the rate in a quote is also said where the quote was typed', () => {
   }
 });
 
+test('a number of payments turns the payment on the quote into a monthly one', () => {
+  for (const t of [en, zh]) {
+    const out = (input) => results(compute({ hasQuote: true, years: 3, ...input }), t);
+    const good = out({ quotePayment: 1300, quoteCount: 35 }).quote;
+    assert.ok(good.includes(fill(t.out.quote.noteCount, { n: 35 })) && !good.includes(t.out.quote.note));
+    const odd = fill(t.out.quote.countOdd, { rate: 9.7 });
+    for (const part of ['quote', 'rated']) assert.ok(out({ quotePayment: 1300, quoteCount: 58 })[part].includes(odd));
+    // The hint about a payment that does not fit names the month, not the pay.
+    assert.ok(out({ quotePayment: 20000, quoteCount: 35 }).quote.includes(fill(t.out.quote.odd, { per: t.per[12], rate: 9.7 })));
+  }
+  assert.equal(accept('quoteCount', '35'), 35);
+  assert.equal(accept('quoteCount', '35.5'), undefined);
+  assert.ok(!pages['index.html'].match(/id="quoteCount-row">.*?<\/span>/s)[0].includes('$'));
+});
+
 test('only a link to the calculator with a number in it replaces what was entered', () => {
   assert.deepEqual(fromLink('#calculator?price=71000&years=3'), { price: 71000, years: 3 });
   for (const hash of ['', '#calculator', '#calculator?', '#calculator?price=1', '#faq?price=71000', '#faq?', '?price=71000']) {
@@ -271,10 +286,10 @@ test('the results read properly for every kind of visitor', () => {
     salary: [20000, 45000, 100000, 180000, 1000000],
     years: [1, 3, 5],
     signing: ['now', '2027', '2029'],
-    you: [{}, { hasQuote: true }, { hasQuote: true, quotePayment: 446 }, { hasQuote: true, quoteResidual: 100000 }, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
+    you: [{}, { hasQuote: true }, { hasQuote: true, quotePayment: 446 }, { hasQuote: true, quoteResidual: 100000 }, { hasQuote: true, quotePayment: 1300, quoteCount: 35 }, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
   };
   const all = Object.entries(choices).reduce((rows, [k, values]) => rows.flatMap((row) => values.map((v) => (k === 'you' ? { ...row, ...v } : { ...row, [k]: v }))), [{}]);
-  assert.equal(all.length, 4050);
+  assert.equal(all.length, 4725);
   for (const input of all) {
     const r = compute(input);
     for (const t of [en, zh]) {

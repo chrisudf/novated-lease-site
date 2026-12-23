@@ -1,6 +1,6 @@
 import {
   TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, DIV293, LIKELY_RATES, QUOTES, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, MOST_DEFERRED, DEFAULTS, DIV293, LIKELY_RATES, QUOTES, RUNNING,
 } from './rules.mjs';
 import { RANGES } from './fields.mjs';
 
@@ -43,20 +43,20 @@ export function surcharge(taxable, reportable) {
 }
 
 // Payment at the start of each month after the deferral, with the residual at the end.
-export function leasePayment(financed, residual, months, yearlyRate) {
+export function leasePayment(financed, residual, months, yearlyRate, deferred = DEFERRED_MONTHS) {
   const r = yearlyRate / 100 / 12;
   let factor = 0;
-  for (let k = DEFERRED_MONTHS; k < months; k++) factor += (1 + r) ** -k;
+  for (let k = deferred; k < months; k++) factor += (1 + r) ** -k;
   return (financed - residual * (1 + r) ** -months) / factor;
 }
 
 // The yearly rate that a quoted payment works out at, or NaN when none fits. The payment goes up
 // with the rate, so halving the range closes in on it. An interest-free quote is 0%, and so is one
 // that falls short of it by no more than `slack`, which is what rounding the quote can take off.
-export function impliedRate(financed, residual, months, payment, slack = 0) {
+export function impliedRate(financed, residual, months, payment, slack = 0, deferred = DEFERRED_MONTHS) {
   let [low, high] = [0, RANGES.rate[1]];
-  const tooLow = (rate) => leasePayment(financed, residual, months, rate) < payment;
-  if (leasePayment(financed, residual, months, low) > payment + slack || tooLow(high)) return NaN;
+  const tooLow = (rate) => leasePayment(financed, residual, months, rate, deferred) < payment;
+  if (leasePayment(financed, residual, months, low, deferred) > payment + slack || tooLow(high)) return NaN;
   for (let k = 0; k < 40; k++) {
     const middle = (low + high) / 2;
     if (tooLow(middle)) low = middle; else high = middle;
@@ -66,10 +66,10 @@ export function impliedRate(financed, residual, months, payment, slack = 0) {
 
 // What is still owed on the lease after `elapsed` months if no interest is charged for the time
 // after that, before GST and any fee.
-export function leaseBalance(payment, residual, months, yearlyRate, elapsed) {
+export function leaseBalance(payment, residual, months, yearlyRate, elapsed, deferred = DEFERRED_MONTHS) {
   const r = yearlyRate / 100 / 12;
   let owed = residual * (1 + r) ** -(months - elapsed);
-  for (let k = Math.max(elapsed, DEFERRED_MONTHS); k < months; k++) owed += payment * (1 + r) ** -(k - elapsed);
+  for (let k = Math.max(elapsed, deferred); k < months; k++) owed += payment * (1 + r) ** -(k - elapsed);
   return owed;
 }
 
@@ -124,7 +124,12 @@ export function compute(input) {
   const gstCredit = gstOnCar(i);
   const cost = i.price - gstCredit;
   const financed = cost + i.setupFee;
-  const payments = months - DEFERRED_MONTHS;
+  // A quote that lists its monthly payments says how many there are, and the months without one come
+  // first. Its payment is then for a month, however often the visitor is paid.
+  const counted = i.hasQuote && i.quoteCount !== undefined;
+  const countOdd = counted && (i.quoteCount > months || months - i.quoteCount > MOST_DEFERRED);
+  const deferred = counted && !countOdd ? months - i.quoteCount : DEFERRED_MONTHS;
+  const payments = months - deferred;
   // A quote brings its own residual and payment, and the rate follows from them. The amount taken
   // from each pay runs over the whole lease, the payments behind it only start after the deferral.
   // Until there is a payment that makes sense, the assumed rate stands.
@@ -132,13 +137,13 @@ export function compute(input) {
   // A residual as large as the finance leaves nothing to pay off, so it is a slip of the keyboard.
   const residualOdd = i.hasQuote && exGst(i.quoteResidual) >= financed;
   const residual = i.hasQuote && !residualOdd ? exGst(i.quoteResidual) : smallest;
-  const typed = i.hasQuote && !residualOdd && i.quotePayment !== undefined;
+  const typed = i.hasQuote && !residualOdd && !countOdd && i.quotePayment !== undefined;
   // A quote may be rounded to the dollar, which moves each pay by up to 50 cents.
-  const perMonth = (i.payPeriods * i.years) / payments;
-  const quotedRate = typed ? impliedRate(financed, residual, months, i.quotePayment * perMonth, 0.5 * perMonth) : NaN;
+  const perMonth = counted ? 1 : (i.payPeriods * i.years) / payments;
+  const quotedRate = typed ? impliedRate(financed, residual, months, i.quotePayment * perMonth, 0.5 * perMonth, deferred) : NaN;
   const quoted = !Number.isNaN(quotedRate);
   if (quoted) i.rate = quotedRate;
-  const payment = leasePayment(financed, residual, months, i.rate);
+  const payment = leasePayment(financed, residual, months, i.rate, deferred);
   const rentals = payment * payments;
   const gstKept = i.gstPassedOn ? 0 : rentals * GST;
 
@@ -262,7 +267,7 @@ export function compute(input) {
     superLost,
     div293: { before: div293Before, after: div293After, change: div293After - div293Before },
     // How much more the lease payments come to than at the middle rate of the survey.
-    quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle) * payments } : null,
+    quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle, deferred) * payments } : null,
     luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,
     incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP, after: incomeAfter, step },
     luxuryGap,
@@ -275,13 +280,14 @@ export function compute(input) {
         const elapsed = (k + 1) * 12;
         return {
           year: k + 1,
-          full: (payment * (months - elapsed) + residual) * (1 + GST),
-          least: leaseBalance(payment, residual, months, i.rate, elapsed) * (1 + GST),
+          full: (payment * (months - Math.max(elapsed, deferred)) + residual) * (1 + GST),
+          least: leaseBalance(payment, residual, months, i.rate, elapsed, deferred) * (1 + GST),
         };
       }),
     },
     flags: {
       residualOdd,
+      countOdd,
       quoteOdd: typed && !quoted,
       // A residual of the visitor's own, and one below the smallest allowed. The second leaves some
       // room, because the price here may be a little different from the one on the quote.
@@ -304,6 +310,7 @@ export function compute(input) {
 // new period, unless it was an unlikely quote for the old one and is a likely one for the new one
 // as it stands: then it was typed for the new period already.
 export function repeatPayment(input, payPeriods) {
+  if (input.quoteCount !== undefined) return input.quotePayment; // a monthly payment, whatever the pay
   const likely = (periods) => {
     const { quote } = compute({ ...input, hasQuote: true, payPeriods: periods });
     return quote !== null && quote.rate >= LIKELY_RATES[0] && quote.rate <= LIKELY_RATES[1];

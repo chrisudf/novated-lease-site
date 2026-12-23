@@ -120,6 +120,7 @@ export default {
     inputs: 'Your details',
     hasQuote: { label: 'Do you have a quote?', false: 'No, estimate it', true: 'Yes, use it' },
     quotePayment: { label: 'Lease payment on the quote', hint: 'How much {per}, without GST. The lease or finance line only, not running costs or fees' },
+    quoteCount: { label: 'Number of monthly payments', unit: 'payments', hint: 'Only if the quote lists fewer monthly payments than months, such as 35 over three years. Then enter the monthly payment above. Otherwise leave this empty' },
     quoteResidual: { label: 'Residual on the quote', hint: 'With GST. The smallest allowed unless you change it. Empty the box to go back to that' },
     quoteMore: 'Set the price below to the car on the quote. To match its fees and running costs as well, open “Change the assumptions”.',
     carType: { label: 'Type of car', ev: 'Electric', hybrid: 'Hybrid', petrol: 'Petrol or diesel', hint: 'Plug-in hybrids lost their exemption on 1 April 2025, so choose Hybrid for them.' },
@@ -149,6 +150,7 @@ export default {
     details: 'See details',
     privacy: 'Worked out on your device. Nothing you enter is sent anywhere.',
     range: 'Enter a number from {min} to {max}',
+    rangeWhole: 'Enter a whole number from {min} to {max}',
     noscript: 'The calculator needs JavaScript. The figures shown are for the example.',
   },
 
@@ -163,6 +165,7 @@ export default {
     quote: {
       waiting: 'Enter the lease payment from your quote to see its real interest rate. Until then this is an estimate at {rate}%.',
       odd: 'The numbers from the quote don’t fit together, so this is still an estimate at {rate}%. Check that the price and lease length match the quote, that the payment is what you pay {per} without running costs, and that the residual includes GST.',
+      countOdd: 'The number of payments doesn’t fit the lease length, so this is still an estimate at {rate}%. Check that the lease length below matches the quote, and that the payments are monthly.',
       residualOdd: 'The residual can’t be more than the car costs. Until you change it, this is an estimate at {rate}% with the smallest residual allowed.',
       title: 'This quote works out at {rate}% a year',
       cheap: 'Cheaper than three quotes in four. That is {extra} less over the lease than at the middle rate of {middle}%, before tax.',
@@ -171,6 +174,7 @@ export default {
       more: 'Above the middle rate of {middle}%, which adds {extra} over the lease before tax.',
       dear: 'Dearer than three quotes in four, so ask for a better rate. That is {extra} more over the lease than at the middle rate of {middle}%, before tax.',
       scale: 'From {quotes} quotes that people posted online. Blue is the half in the middle, {low}% to {high}%, and the black line is the middle quote.',
+      noteCount: 'Worked out from the price and set-up fee you entered, with {n} monthly payments and nothing to pay in the months before the first one. The drop in your pay is spread over the whole lease, so it can be lower than on the quote. Extras added to the finance push the rate up. A provider that counts its rate another way will show a slightly different one.',
       note: 'Worked out from the price and set-up fee you entered, with nothing to pay for the first two months and payments at the start of each month after that, as in most leases. Extras added to the finance push the rate up, and so does the reserve in Smart Leasing and MillarX payments.',
     },
     assumed: { usual: 'Now at {rate}% interest, {km} km a year and {insurance} for insurance', quoted: 'Now at {km} km a year and {insurance} for insurance' },
