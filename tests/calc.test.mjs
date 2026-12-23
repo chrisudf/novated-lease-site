@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  incomeTax, medicareLevy, helpRepayment, surcharge, leasePayment, leaseBalance, loanPayment,
+  incomeTax, medicareLevy, helpRepayment, surcharge, leasePayment, impliedRate, leaseBalance, loanPayment,
   statutoryRate, luxuryAdjustment, compute, terms, payLines, roundTogether,
 } from '../src/calc.mjs';
 import { RUNNING } from '../src/rules.mjs';
@@ -41,6 +41,45 @@ test('Medicare levy surcharge matches the ATO example', () => {
 test('lease payment matches two published quotes', () => {
   near(leasePayment(58150, 16231.01, 60, 8.41), 1005.96);
   near(leasePayment(58150, 16231.01, 60, 11.5), 1115.6, 0.02);
+});
+
+test('the rate is found again from the same two quotes', () => {
+  near(impliedRate(58150, 16231.01, 60, 1005.96), 8.41);
+  near(impliedRate(58150, 16231.01, 60, 1115.6), 11.5);
+});
+
+test('a payment that no rate explains gives no rate', () => {
+  assert.ok(Number.isNaN(impliedRate(58150, 16231.01, 60, 500)));
+  assert.ok(Number.isNaN(impliedRate(58150, 16231.01, 60, 9000)));
+  // The page then goes on with the assumed rate and says so.
+  const r = compute({ hasQuote: true, quotePayment: 50 });
+  assert.equal(r.flags.quoteOdd, true);
+  assert.equal(r.quote, null);
+  assert.equal(r.input.rate, 9.7);
+});
+
+test('the estimate, typed back in as a quote, gives the same result', () => {
+  for (const input of [{}, { carType: 'petrol', price: 45000, years: 3, payPeriods: 12 }, { price: 90000, years: 1, payPeriods: 52, rate: 12 }]) {
+    const estimate = compute(input);
+    const quoted = compute({ ...input, rate: undefined, hasQuote: true, quoteResidual: estimate.residualWithGst,
+      quotePayment: (estimate.payment * (estimate.input.years * 12 - 2)) / (estimate.input.payPeriods * estimate.input.years) });
+    near(quoted.input.rate, estimate.input.rate, 1e-6);
+    near(quoted.savedAYear.vsLoan, estimate.savedAYear.vsLoan);
+    assert.equal(quoted.flags.lowResidual, false);
+  }
+});
+
+test('a residual typed without its GST is pointed out', () => {
+  const { residual, residualWithGst } = compute({});
+  const flags = (quoteResidual) => {
+    const { ownResidual, lowResidual } = compute({ hasQuote: true, quoteResidual }).flags;
+    return { ownResidual, lowResidual };
+  };
+  assert.deepEqual(flags(residual), { ownResidual: true, lowResidual: true });
+  assert.deepEqual(flags(20000), { ownResidual: true, lowResidual: false });
+  // Not typed yet, or the same as the smallest allowed.
+  assert.deepEqual(flags(undefined), { ownResidual: false, lowResidual: false });
+  assert.deepEqual(flags(residualWithGst), { ownResidual: false, lowResidual: false });
 });
 
 test('lease balance runs from the amount financed down to the residual', () => {

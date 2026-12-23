@@ -2,14 +2,16 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { pages } from '../build.mjs';
+import { files, pages } from '../build.mjs';
 import { compute } from '../src/calc.mjs';
+import { CHOICES, RANGES, accept, fromQuery, readNumber } from '../src/fields.mjs';
 import { SOURCES } from '../src/rules.mjs';
 import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
-import { readNumber, results } from '../src/view.mjs';
+import { results } from '../src/view.mjs';
 
-const app = await readFile(new URL('../src/app.mjs', import.meta.url), 'utf8');
+const read = (file) => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8');
+const app = await read('app.mjs');
 
 // Every name in a text file, with the {values} each sentence uses.
 function shape(node, path = '') {
@@ -29,6 +31,13 @@ test('Chinese and English have the same parts and use the same values', () => {
 
 test('every source has a name in both languages, and no name is left over', () => {
   assert.deepEqual(Object.keys(en.sources.items).sort(), Object.keys(SOURCES).sort());
+});
+
+test('every module the browser asks for is copied to the site', async () => {
+  for (const file of files.filter((x) => x.endsWith('.mjs'))) {
+    const wanted = [...(await read(file)).matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]);
+    assert.deepEqual(wanted.filter((x) => !files.includes(x)), [], file);
+  }
 });
 
 for (const [path, html] of Object.entries(pages)) {
@@ -53,6 +62,11 @@ for (const [path, html] of Object.entries(pages)) {
     const t = path.startsWith('zh') ? zh : en;
     for (const name of Object.keys(results(compute({}), t))) assert.match(html, new RegExp(` id="r-${name}"`));
   });
+
+  test(`${path}: the form has every field that a link can carry`, () => {
+    const names = new Set([...html.matchAll(/<(?:input|select)[^>]* name="(\w+)"/g)].map((m) => m[1]));
+    assert.deepEqual([...names].sort(), [...Object.keys(RANGES), ...Object.keys(CHOICES)].sort());
+  });
 }
 
 test('a study loan bill at tax time is shown even when the yearly total falls', () => {
@@ -72,6 +86,30 @@ test('typed numbers are read in the forms people use', () => {
   for (const text of ['', ' ', 'abc']) assert.ok(Number.isNaN(readNumber(text)));
 });
 
+test('a shared link brings back the numbers it was made from', () => {
+  const changed = { hasQuote: true, quotePayment: 446.35, carType: 'petrol', price: 71000, years: 3, payPeriods: 12, signing: '2029', help: true, gstPassedOn: false };
+  assert.deepEqual(fromQuery(new URLSearchParams(changed).toString()), changed);
+  assert.deepEqual(fromQuery(''), {});
+});
+
+test('a link can only set known fields, to values the form would take', () => {
+  assert.deepEqual(fromQuery('price=1&salary=abc&years=9&carType=<img src=x>&help=1&toString=1&__proto__=1&onRoadShare=2&rate=9.5'), { rate: 9.5 });
+  assert.equal(accept('price', '60，000'), 60000);
+  assert.equal(accept('price', '400001'), undefined);
+  assert.equal(accept('years', '5'), 5);
+  assert.equal(accept('years', ''), undefined);
+});
+
+test('the rate in a quote is placed among the others', () => {
+  const quote = (quotePayment, t) => results(compute({ hasQuote: true, quotePayment }), t).quote;
+  for (const t of [en, zh]) {
+    assert.ok(quote(446.35, t).includes(t.out.quote.title.replace('{rate}', '9.7')));
+    for (const [payment, key] of [[425, 'cheap'], [440, 'less'], [446.35, 'same'], [455, 'more'], [480, 'dear']]) {
+      assert.ok(quote(payment, t).includes(t.out.quote[key].split('{')[0]), `${payment}: ${key}`);
+    }
+  }
+});
+
 test('the results read properly for every kind of visitor', () => {
   const choices = {
     carType: ['ev', 'hybrid', 'petrol'],
@@ -79,10 +117,10 @@ test('the results read properly for every kind of visitor', () => {
     salary: [20000, 45000, 100000, 180000, 1000000],
     years: [1, 3, 5],
     signing: ['now', '2027', '2029'],
-    you: [{}, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
+    you: [{}, { hasQuote: true }, { hasQuote: true, quotePayment: 446 }, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
   };
   const all = Object.entries(choices).reduce((rows, [k, values]) => rows.flatMap((row) => values.map((v) => (k === 'you' ? { ...row, ...v } : { ...row, [k]: v }))), [{}]);
-  assert.equal(all.length, 2025);
+  assert.equal(all.length, 3375);
   for (const input of all) {
     const r = compute(input);
     for (const t of [en, zh]) {

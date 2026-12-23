@@ -12,11 +12,14 @@ export const pages = {
   'zh/index.html': page(zh, { root: '../', otherHref: '../' }),
 };
 
+// What the browser loads besides the pages.
+export const files = ['style.css', 'icon.svg', 'app.mjs', 'calc.mjs', 'fields.mjs', 'rules.mjs', 'view.mjs'];
+
 export async function build() {
   await rm(dist, { recursive: true, force: true });
   await mkdir(new URL('zh/', dist), { recursive: true });
   for (const [path, html] of Object.entries(pages)) await writeFile(new URL(path, dist), html);
-  for (const file of ['style.css', 'icon.svg', 'app.mjs', 'calc.mjs', 'rules.mjs', 'view.mjs']) await cp(new URL(file, src), new URL(file, dist));
+  for (const file of files) await cp(new URL(file, src), new URL(file, dist));
 }
 
 if (import.meta.main) await build();

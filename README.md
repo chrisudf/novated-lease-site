@@ -1,7 +1,8 @@
 # Novated lease, explained
 
-A site about novated leases in Australia: what one is, when it saves money, what can go wrong, and
-a calculator that shows the effect on your own pay. English at `/`, Chinese at `/zh/`.
+A site about novated leases in Australia: what one is, when it saves money, what can go wrong and
+how to get one. The calculator shows the effect on your own pay, and works out the real interest
+rate in a quote. English at `/`, Chinese at `/zh/`.
 
 ```
 node build.mjs                              # writes the site to dist/
@@ -16,10 +17,11 @@ Needs Node 24.2 or later. There is nothing to install.
 | File | What it holds |
 |---|---|
 | `src/rules.mjs` | Every tax rate, limit, starting value and source link |
+| `src/fields.mjs` | What each field of the form accepts. A shared link has to pass the same check |
 | `src/calc.mjs` | The sums |
 | `src/view.mjs` | Turns a result into HTML, at build time for the example and in the browser for the visitor |
 | `src/text/en.mjs`, `zh.mjs` | All the words |
-| `src/page.mjs`, `style.css`, `app.mjs` | The page, its look, and the form in the browser |
+| `src/page.mjs`, `style.css`, `app.mjs` | The page, its look (on paper too), and what moves in the browser |
 
 The dollar examples in the text are filled in from the calculator when the site is built, so a
 change in `rules.mjs` reaches the text as well.
@@ -38,6 +40,20 @@ Checked against:
 - the calculator at novatedlease.guide on 23 December 2026: four cases agree to the dollar;
 - SG Fleet's example, for the luxury vehicle adjustment.
 
+## The rate in a quote
+
+Quotes state the rate in different ways or leave it out, so the calculator finds it from the
+payment and the residual. It uses the survey's definition: nothing to pay for two months, then
+payments at the start of each month. The amount financed is the visitor's price less GST, plus the
+set-up fee, so extras in the finance show up as a higher rate. If a lease has no such break, the
+real rate is a little higher than shown: 9.97% instead of 9.7% on the example.
+
+## What stays in the browser
+
+- The numbers in the form: `sessionStorage`, until the tab closes.
+- The ticks on the list of questions: `localStorage`.
+- "Copy a link" puts the changed numbers after the `#`, which browsers don't send to the server.
+
 ## When the rules change
 
 1. Change the figures in `src/rules.mjs`. Each block names its source.
@@ -49,7 +65,9 @@ Next dates to watch: **18 March 2027** (Senate committee report on the electric 
 
 ## Before it goes public
 
-- Choose the address, then add canonical and `hreflang` links, which need full URLs.
+- Choose the address, then add canonical and `hreflang` links and a sharing image, which need full
+  URLs.
+- Say who runs the site, and any interest they have in the leases it describes.
 - Have a registered tax agent read both languages.
 - There is no enquiry form and no business name yet. Taking contact details needs both, plus a
   privacy notice.
