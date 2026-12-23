@@ -37,7 +37,7 @@ function day(iso, code) {
   return code === 'en' ? text : text.replace(/\D/g, ' $& ').trim(); // spaces around 年, 月 and 日, as elsewhere in the Chinese
 }
 
-const STUDIO = '<a href="https://nomad403.cc">nomad403</a>';
+const STUDIO = '<a href="https://nomad403.cc" target="_blank" rel="noopener noreferrer">nomad403</a>';
 const EMAIL = '<a href="mailto:cheng@nomad403.cc">cheng@nomad403.cc</a>';
 
 const energyHint = (t) => Object.fromEntries(Object.entries(t.calc.energy.hint)

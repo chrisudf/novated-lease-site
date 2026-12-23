@@ -796,7 +796,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   #r-notices .rebate summary { color: var(--soft); font-size: 13px; font-weight: 500; min-height: 25px; }
   .rebate summary::before { border-width: 0 1.5px 1.5px 0; width: 7px; height: 7px; }
   .rebate[open] p { margin-top: 7px; }
-  .learn { padding-block: 44px; font-size: 16px; }
+  .learn { font-size: 16px; }
   .learn h2 { font-size: clamp(25px,2.2vw,34px); }
   .learn .intro { font-size: 17px; color: var(--soft); max-width: 55em; margin-top: 12px; }
   .flow, .flow div { display: flex; align-items: center; }
@@ -808,7 +808,6 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .fit-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .basics h3, .fit-columns h3 { font-size: 18px; margin-bottom: 8px; }
   .basics p, .fit-columns ul { color: var(--soft); }
-  #fit { background: #f3f7fb; }
   #fit .good h3 { color: #087565; }
   #fit .bad h3 { color: #a35026; }
   #fit .bad li::before { border-color: #a35026; }
@@ -818,10 +817,72 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .learn .qa summary { font-size: 17px; }
   .learn .qa p { color: var(--soft); }
   .quote-link { color: var(--blue); font-weight: 650; text-decoration: none; }
-  .references { margin: 0; padding-block: 12px; }
   .learn .qa + .learn-more { margin-top: 0; }
   .learn .qa summary::before { border-width: 0 2px 2px 0; }
+  /* Group the guide sections by topic and separate related sections with a hairline. */
+  .learn, .references {
+    --section-space: clamp(36px, 4.2vw, 60px);
+    --group-space: clamp(24px, 2.6vw, 38px);
+    --section-tint: #f3f7fb;
+    --hairline: #d9e4ef;
+  }
+  #how, #worth, #risks { padding-block: var(--section-space) var(--group-space); }
+  #worth, #fit, .references, #about { background: var(--section-tint); }
+  #fit, #faq { padding-block: 0 var(--section-space); }
+  #fit::before, #faq::before {
+    content: ""; display: block; height: 1px;
+    background: var(--hairline); margin-bottom: var(--group-space);
+  }
+  #how > .learn-more, #risks > .learn-more { border: 0; padding: 0; margin-top: 12px; }
+  :is(#how, #risks) > .learn-more > summary {
+    width: fit-content; gap: 12px; min-height: 44px;
+  }
+
+  #worth .split { align-items: start; gap: clamp(24px, 4vw, 60px); }
+  #worth .split > div {
+    background: var(--paper); padding: clamp(16px, 2vw, 28px);
+    border: 1px solid #e0eaf3; border-radius: 18px;
+  }
+  #worth .worth :is(th, td) { border-color: #e3ebf3; }
+  #worth .worth th[scope=colgroup] { font-size: .92em; border: none; }
+  #worth .worth .sum > * { border-color: #b3d7d3; color: #087566; font-size: 1.15em; }
+  #worth .note { font-size: .9em; line-height: 1.6; }
+  #worth dl div { border: 0; padding: 0; }
+  #worth dl { gap: 22px; padding-block: 8px; }
+  #fit h2 { font-size: clamp(22px, 1.9vw, 28px); }
+  #fit .fit-columns { margin-top: 18px; }
+  #fit .good li::before { border-color: #087565; }
+
+  :is(#risks, #faq) .qa > summary { gap: 14px; }
+  :is(#risks, #faq) .qa > summary::before {
+    order: 3; margin-inline: auto 5px; transform: rotate(45deg);
+    width: 8px; height: 8px; border-color: #436897;
+  }
+  :is(#risks, #faq) .qa[open] > summary::before { transform: rotate(225deg); }
+  #risks > .split { counter-reset: check; }
+  #risks .qa { counter-increment: check; }
+  #risks .qa > summary::after {
+    order: -1; flex: 0 0 17px; content: counter(check, decimal-leading-zero);
+    font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #2265ad;
+  }
+  #risks .qa p { padding-left: 31px; }
+  #faq .qa p { padding-left: 0; }
+  #faq .head, #risks .head { gap: 12px; }
+
+  .references { margin: 0; border-top: 0; padding-block: 14px 0; }
+  .references > summary { border-bottom: 1px solid var(--hairline); padding-bottom: 10px; }
+  #about { padding-block: 28px var(--group-space); font-size: 15px; }
+  #about h2 { font-size: 22px; }
+  #about .basics { margin-top: 18px; }
+  #about h3 { font-size: 16px; margin-bottom: 4px; }
   footer.band { padding-block: 26px; font-size: 14px; }
+}
+@media screen and (min-width: 901px) {
+  /* Align the checklist link with the second column of the 5:8 grid. */
+  #risks > .learn-more > summary {
+    margin-left: calc((100% - clamp(32px, 6vw, 96px)) * 5 / 13 + clamp(32px, 6vw, 96px));
+  }
+  #worth dl { gap: 26px; }
 }
 @media screen and (min-width: 901px) and (max-width: 1240px) {
   .bar { display: flex; gap: 20px; }
@@ -838,7 +899,6 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .flow { padding: 20px 14px; }
   .flow div { font-size: 15px; }
   .flow svg { width: 36px; height: 36px; }
-  .learn { padding-block: 30px; }
   .learn .split { gap: 14px; }
   .mini { border-radius: 12px; padding-block: 9px; }
   .sheet { gap: 12px; }
@@ -919,9 +979,8 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 #rate-info-panel a { color: #174fa5; text-decoration: underline; }
 @media print { #rate-info { display: none; } }
 #worth .split { margin-top: 26px; }
-#worth dl { align-content: start; gap: 0; }
+#worth dl { align-content: start; }
 #worth dl div { grid-template-columns: minmax(0, 1fr); }
-#worth dl div:first-child { border-top: 0; padding-top: 0; }
 #worth dt { font-weight: 700; }
 #worth dd { margin: 0; color: var(--soft); }
 .worth tbody + tbody th[scope=colgroup] { padding-top: 18px; }
