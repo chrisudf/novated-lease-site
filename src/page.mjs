@@ -432,11 +432,12 @@ ${SYMBOLS}
 </section>
 <section class="topic" id="ask">
   <h2>${ask.h2}</h2>
-  <div class="split even">
-    <div><h3 class="big">${ask.readTitle}</h3><dl class="read">${ask.read.map((x) => `<div><dt>${x.title}</dt><dd>${say(x.text)}${go(x)}</dd></div>`).join('')}</dl></div>
-    <div><h3 class="big">${ask.askTitle}</h3><p>${ask.intro}</p>
-      <ul class="asks" id="asks">${ask.items.map((x, k) => `<li><label><input type="checkbox"${t === en ? '' : ` data-en="${en.ask.items[k]}"`}><span>${x}</span></label></li>`).join('')}</ul>
-      <p class="take"><button type="button" id="copy-asks">${ask.copy}</button> <span id="asked" role="status"></span></p></div>
+  <h3 class="big">${ask.readTitle}</h3><dl class="read">${ask.read.map((x) => `<div><dt>${x.title}</dt><dd>${say(x.text)}${go(x)}</dd></div>`).join('')}</dl>
+  <h3 class="big">${ask.askTitle}</h3><p>${ask.intro}</p>
+  <div class="split even" id="asks">${ask.groups.map((g, n) => `
+    <div class="ask-group"><h4>${g.title}</h4>
+      <ul class="asks">${g.items.map((x, k) => `<li><label><input type="checkbox"${t === en ? '' : ` data-en="${en.ask.groups[n].items[k]}"`}><span>${x}</span></label></li>`).join('')}</ul>
+      <p class="take"><button type="button">${g.copy}</button> <span role="status"></span></p></div>`).join('')}
   </div>
 </section>
   </details>

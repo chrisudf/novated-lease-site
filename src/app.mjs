@@ -480,20 +480,31 @@ addEventListener('beforeprint', () => {
 addEventListener('afterprint', () => { for (const el of closed) el.open = false; });
 $('print').addEventListener('click', () => print());
 
-// The questions to ask. The ticks are kept on this device, because getting answers takes days.
-const TICKS = 'novated-lease-asked';
+// The questions to ask, in one list for each recipient. The ticks are kept on this device, because
+// getting answers takes days. They go by position, so a changed list needs a new name here.
+const TICKS = 'novated-lease-asked-2';
 const asks = [...$('asks').querySelectorAll('input')];
 const kept = load('localStorage', TICKS).split(',');
-const asked = () => fill(t.done, { n: asks.filter((x) => x.checked).length, total: asks.length });
 asks.forEach((x, k) => { x.checked = kept.includes(String(k)); });
-$('asked').textContent = asked();
-$('asks').addEventListener('change', () => {
-  save('localStorage', TICKS, asks.flatMap((x, k) => (x.checked ? [k] : [])).join());
-  $('asked').textContent = asked();
-});
-// The questions go to someone who works in English, so the Chinese page copies both.
-const question = (x, k) => [`${k + 1}. ${x.parentElement.textContent.trim()}`, x.dataset.en].filter(Boolean).join('\n   ');
-$('copy-asks').addEventListener('click', () => copy(asks.map(question).join('\n'), $('asked'), asked));
+// The questions go to someone who works in English, so both pages copy an email in English, ready to send.
+const email = (items) => [
+  'Hi,',
+  'I’m considering a novated lease and would like to confirm a few details before proceeding.',
+  items.map((x, k) => `${k + 1}. ${x.dataset.en ?? x.parentElement.textContent.trim()}`).join('\n'),
+  'Could you please confirm these in writing?',
+  'Thanks!',
+].join('\n\n');
+for (const group of $('asks').querySelectorAll('.ask-group')) {
+  const items = [...group.querySelectorAll('input')];
+  const said = group.querySelector('[role=status]');
+  const asked = () => fill(t.done, { n: items.filter((x) => x.checked).length, total: items.length });
+  said.textContent = asked();
+  group.addEventListener('change', () => {
+    save('localStorage', TICKS, asks.flatMap((x, k) => (x.checked ? [k] : [])).join());
+    said.textContent = asked();
+  });
+  group.querySelector('button').addEventListener('click', () => copy(email(items), said, asked));
+}
 
 // Mark the part being read in the menu, and let the other language open at the same place.
 const menu = $('menu');

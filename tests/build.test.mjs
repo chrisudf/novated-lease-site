@@ -264,9 +264,9 @@ test('only a link to the calculator with a number in it replaces what was entere
   }
 });
 
-test('the Chinese page carries the questions in English, for copying to a provider', () => {
+test('the Chinese page carries the questions in English, for copying to an employer or a leasing company', () => {
   const carried = (html) => [...html.matchAll(/<input type="checkbox" data-en="([^"]+)">/g)].map((m) => m[1]);
-  assert.deepEqual(carried(pages['zh/index.html']), en.ask.items);
+  assert.deepEqual(carried(pages['zh/index.html']), en.ask.groups.flatMap((g) => g.items));
   assert.deepEqual(carried(pages['index.html']), []);
 });
 

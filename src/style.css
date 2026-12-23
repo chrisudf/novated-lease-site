@@ -986,3 +986,12 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 #worth dd { margin: 0; color: var(--soft); }
 .worth tbody + tbody th[scope=colgroup] { padding-top: 18px; }
 .worth th[scope=colgroup] { font-weight: 700; color: var(--soft); }
+#asks.split { margin-top: 20px; align-items: start; row-gap: 36px; }
+.ask-group { align-content: start; }
+.ask-group h4 { margin: 0; font-size: 18px; }
+#ask > .read div { align-content: start; }
+#ask > .read { margin: 14px 0 32px; }
+@media (min-width: 901px) {
+  #ask > .read { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(32px, 6vw, 96px); }
+  #ask > .read div:nth-child(2) { border: 0; padding-top: 0; }
+}
