@@ -202,7 +202,7 @@ https://chrisudf.github.io/novated-lease-site/ (Chinese at `/zh/`), on GitHub Pa
 Still to do:
 
 - Add canonical and `hreflang` links and a sharing image, which need full URLs.
-- Say who runs the site, and any interest they have in the leases it describes.
+- Keep "About this site" true: it says that nomad403 has no ties to lease companies, lenders or brokers and is paid no commission. Change it before that changes.
 - Have a registered tax agent read both languages.
 - There is no enquiry form and no business name yet. Taking contact details needs both, plus a
   privacy notice.

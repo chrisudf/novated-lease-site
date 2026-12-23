@@ -37,6 +37,9 @@ function day(iso, code) {
   return code === 'en' ? text : text.replace(/\D/g, ' $& ').trim(); // spaces around 年, 月 and 日, as elsewhere in the Chinese
 }
 
+const STUDIO = '<a href="https://nomad403.cc">nomad403</a>';
+const EMAIL = '<a href="mailto:cheng@nomad403.cc">cheng@nomad403.cc</a>';
+
 const energyHint = (t) => Object.fromEntries(Object.entries(t.calc.energy.hint)
   .map(([carType, text]) => [carType, fill(text, { price: FUEL.price, litres: FUEL[carType] })]));
 
@@ -264,7 +267,7 @@ export function page(t, { root, otherHref }) {
   const list = (items) => `<ul>${items.map((x) => `<li>${say(x)}</li>`).join('')}</ul>`;
   const questions = items => items.map(x => `<details class="qa"><summary>${x.q}</summary><p>${say(x.a)}</p></details>`).join('');
   const lite = t.ui.lite;
-  const { how, why, payoff, worth, compare, fbt, calc, risks, steps, ask, faq, sources, footer } = t;
+  const { how, why, payoff, worth, compare, fbt, calc, risks, steps, ask, faq, sources, about, footer } = t;
 
   return `<!doctype html>
 <html lang="${t.code}">
@@ -455,6 +458,14 @@ ${SYMBOLS}
   </div>
 </section>
 </details>
+<section class="band learn" id="about">
+  <h2>${about.h2}</h2>
+  <div class="basics">
+    <div><h3>${about.who}</h3><p>${fill(about.whoText, { studio: STUDIO })}</p></div>
+    <div><h3>${about.interest}</h3><p>${about.interestText}</p></div>
+    <div><h3>${about.contact}</h3><p>${fill(about.contactText, { email: EMAIL })}</p></div>
+  </div>
+</section>
 </main>
 <footer class="band night"><p>${footer.text}</p><p><a href="#top">${footer.top}</a></p></footer>
 <script type="application/json" id="text">${JSON.stringify({ median: calc.median, ui: t.ui, per: t.per, years: t.years, out: t.out, energyHint: energyHint(t), paymentHint: calc.quotePayment.hint, done: ask.done }).replace(/</g, '\\u003c')}</script>

@@ -145,6 +145,15 @@ test('the rules are not overdue for another look', () => {
   assert.ok(today < REVIEW_BY, `Something in src/rules.mjs was due to change on ${REVIEW_BY}. See "When the rules change" in README.md, then move REVIEW_BY.`);
 });
 
+test('both pages say who runs the site, that they have no ties to the industry, and how to reach them', () => {
+  for (const [path, html] of Object.entries(pages)) {
+    const t = path.startsWith('zh') ? zh : en;
+    const part = html.slice(html.indexOf('id="about"'), html.indexOf('<footer'));
+    assert.ok(part.includes('href="https://nomad403.cc"') && part.includes('href="mailto:cheng@nomad403.cc"'));
+    assert.ok(part.includes(t.about.interestText));
+  }
+});
+
 test('the note that this is not advice sits under the results as well as in the footer', () => {
   for (const [path, html] of Object.entries(pages)) {
     const t = path.startsWith('zh') ? zh : en;
