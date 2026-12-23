@@ -32,17 +32,29 @@ The style sheet, the icon and the scripts are written to a folder named after th
 as `dist/a-1f3c9a2e/`. Any change to one of them gives all of them a new address, so a browser
 never mixes old and new files, and the folder can be cached for as long as the host allows.
 
+## Lite home page
+
+The initial comparison is cash. Selecting Loan changes the headline, the estimated
+break-even lease rate and the detailed comparison together. Old saved plans and shared
+links with no comparison field keep the original loan comparison.
+
+The five primary inputs are vehicle type, drive-away price, salary, term and lease rate.
+By term uses the term-wide median. The nearby link opens a separate price-matched
+benchmark. The assumptions and calculation details use native disclosure panels.
+Closing them preserves edits. Reset returns to the initial estimate without deleting
+saved scenarios. Printing expands the calculator details temporarily.
+
 ## How the calculator compares
 
-The headline is the net saving a year against owning the same car with a car loan, and against
-paying cash. It counts fees, interest and the residual with GST, and all three ways end with the
+The headline is the net saving over the chosen term against a loan or cash, with an annual average.
+It counts fees, interest and the residual with GST, and all three ways end with the
 car paid off. "Tax saved" is only one line of the breakdown, because on its own it overstates the
 gain. What is left out is listed on the page, under the results.
 
 The totals are plain sums unless the visitor enters what their money earns elsewhere (0 as shipped).
-With a rate, each total is what would have to be set aside today to meet its payments: cash pays for
+With a rate, the default total is what would have to be set aside today to meet its payments: cash pays for
 the car on day one, the loan and the lease month by month, and the residual on the last day. At 6%
-the example saves $3,964 a year against cash instead of $2,204, and a petrol car goes from losing
+the example saves $3,987 a year against cash instead of $2,230, and a petrol car goes from losing
 to cash to beating it.
 
 Three things that are not in the headline are said above the results when they apply: a bill at
@@ -57,17 +69,88 @@ Checked against:
 - the calculator at novatedlease.guide on 23 December 2026: four cases agree to the dollar;
 - SG Fleet's example, for the luxury vehicle adjustment.
 
+## Rate selection and employer policies
+
+Quick estimates use the median for each term from the [December 2026 quote survey](https://novatedlease.guide/costs-and-savings/novated-lease-interest-rates-reddit-quotes/).
+The five medians are 10.2%, 9.6%, 10.1%, 9.5% and 9.6%. Each term has its own sample size and
+quartiles. These are historical observations. The calculator does not assume a longer lease
+guarantees a lower rate. Typing a rate, using a quartile button or opening an older link with
+an explicit rate keeps that rate fixed across terms. Select Auto or the median to follow terms again.
+A valid quote supplies its own implied rate. Other term estimates then hold that rate fixed.
+
+The employer policy table recalculates the selected term twice. One row changes the super salary base
+and the other changes who keeps the GST savings. Each row compares the lease against both cash and
+a loan with the same discount rate and personal settings. A warning highlights a reversal.
+
+## Similar quotes, rate negotiation and break-even estimates
+
+The anonymous sample in `src/market.mjs` comes from the December 2026
+[quote lookup](https://novatedlease.guide/tools/quote-lookup/). Grouped by term, it retains
+only FBT base dollars and nominal annual rates in basis points. The study
+releases its quotes under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) with credit to
+novatedlease.guide, so keep the credit on the page and in the file. To refresh, group the
+[numeric observations](https://novatedlease.guide/data/rate-study-quotes.json) by t/12,
+sort by v and store pairs of v and round(r × 100). Update the term aggregates,
+language dates and regression tests together. Some base values are estimates.
+Matching starts at ±10% of the base, widens to ±20% below eight observations,
+then uses the whole term. Rank is the percentage strictly below the displayed rate.
+A historical rate is an illustration, with no guarantee a provider will offer it.
+
+The editable target changes just the rate. The 0–40% break-even searches reuse the
+same principal, term, residual and payment timing, including in quote mode. With
+surcharge steps, a quarter-point scan precedes refinement. Very narrow discontinuities
+may be missed. Figures near a boundary are approximate.
+
+## Other choices and timing
+
+- Annual registration includes CTP. Year one is already in the drive-away price.
+  Enter creditable GST dollars separately for registration excluding CTP, CTP, and
+  insurance. Check invoice amounts including [the treatment of stamp duty](https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/in-detail/your-industry/financial-services-and-insurance/gst-and-insurance).
+- If the first premium is financed, subtract it from the running budget once.
+  A quoted principal includes all financed extras. The additional products field
+  excludes that premium and the establishment fee.
+- Actual charging can follow the claim budget, an annual bill or a mix of home,
+  public and solar prices. Only the claim budget enters payroll. Use the same
+  actual cost on all three paths.
+- The car loan takes a day-zero deposit and equal weekly, fortnightly or monthly
+  payments, plus month-end fees. Offset earnings compound monthly. Each loan
+  payment is discounted at the equivalent rate for that period. End values are
+  present values multiplied by the full term growth factor. The chart shows
+  cumulative interest versus cash. Nominal lost employer contributions are valued
+  on the same basis as other costs, with no super tax or investment returns.
+- The optional fourth comparison assumes an unencumbered current vehicle. It uses
+  its current sale value as the opportunity cost and deducts each car's term-end
+  value. The original three totals still end with ownership, before any sale.
+
 ## The rate in a quote
 
 Quotes state the rate in different ways or leave it out, so the calculator finds it from the
 payment and the residual. It uses the survey's definition: nothing to pay for two months, then
 payments at the start of each month. The amount financed is the visitor's price less GST, plus the
 set-up fee, so extras in the finance show up as a higher rate. If a lease has no such break, the
-real rate is a little higher than shown: 9.97% instead of 9.7% on the example.
+real rate is a little higher than shown: 9.97% for a quote that implies 9.7% under the two-month deferral assumption.
 
-Some quotes list monthly payments and how many there are, such as 35 over three years. With that
-number filled in, the payment is read as a monthly one and the months without a payment come first.
-Up to six such months are accepted (`MOST_DEFERRED`).
+Some quotes list a monthly rental and others a budget spread over all pay periods. Choose the
+unit explicitly. Changing the employee's pay frequency does not change the quotation. Changing
+the unit clears the amount. The rental count determines the initial deferral (0–6 months).
+Old links without a unit retain their original interpretation. The optional quoted principal
+includes financed fees. Its difference from the estimate appears separately in the breakdown.
+Only quotes with no upfront deposit are supported. Set payment timing to advance or arrears.
+
+## Dated projection and comparison
+
+The main result uses steady annual costs. A start date adds a separate undiscounted estimate
+by Australian financial year. It spreads package costs by lease anniversary, allocates statutory
+benefits by FBT year and reports them in the year ending the following June. The statutory base
+falls by a third at the first eligible 1 April. Resident tax includes the [July 2027 rate change](https://www.ato.gov.au/about-ato/new-legislation/in-detail/individuals/personal-income-tax-new-tax-cuts-for-every-Australian-taxpayer).
+Other thresholds and pay are held fixed. The model assumes continuous private availability
+and the same employer. Optional HELP balances run down without indexation or voluntary repayments.
+Family MLS uses combined income for the tier and charges only the employee's own base.
+Unknown used-EV history gives the standard calculation plus a conditional alternative.
+
+The offset break-even rate uses the same monthly present values as the main result. Residual and
+tax-time reserves are rounded up per pay. They affect the cash budget only. Inputs and links
+stay client-side. The skyline is an inline SVG assembled at build time in `src/skyline.mjs`.
 
 ## Ending a lease early
 
@@ -82,6 +165,9 @@ is normally $660.
 ## What stays in the browser
 
 - The numbers in the form: `sessionStorage`, until the tab closes.
+- Up to three explicitly saved scenarios persist in `localStorage` including salary,
+  until removed. They are excluded from print and shared URLs. Loading a scenario
+  makes its inputs the active calculation. A reset clears the active calculation only.
 - The ticks on the list of questions: `localStorage`.
 - "Copy a link" puts the changed numbers after the `#`, which browsers don't send to the server.
 

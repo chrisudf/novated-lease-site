@@ -1,8 +1,10 @@
 // Everything that moves in the browser: the calculator first, then copying, printing, the menu and
 // the checklist.
-import { compute, repeatPayment, withDefaults } from './calc.mjs';
+import { TERM_QUOTES, LCT_FUEL_EFFICIENT } from './rules.mjs';
+import { compute, NEAR_LIMIT, withDefaults } from './calc.mjs';
 import { accept, fromLink, fromQuery } from './fields.mjs';
-import { fill, results } from './view.mjs';
+import { invalidFields, market } from './decisions.mjs';
+import { fill, count, results, money } from './view.mjs';
 
 const $ = (id) => document.getElementById(id);
 const t = JSON.parse($('text').textContent);
@@ -16,7 +18,14 @@ const save = (store, key, text) => { try { window[store].setItem(key, text); } c
 // Only what the visitor changed. Everything else comes from rules.mjs. It lasts for this tab,
 // so that switching language or reloading keeps it, and closing the tab clears it.
 const INPUTS = 'novated-lease-inputs';
-let changed = fromQuery(load('sessionStorage', INPUTS));
+// Freeze a legacy quote's interpretation before the user edits any of its fields.
+function restore(values) {
+  const legacy = values.quotePayment !== undefined || values.quoteCount !== undefined;
+  // Links and saved plans made before Lite implicitly compared against a loan.
+  const comparison = values.comparison ?? (Object.keys(values).length ? 'loan' : 'cash');
+  return { ...values, comparison, quoteUnit: values.quoteUnit ?? (legacy ? withDefaults(values).quoteUnit : 'rental') };
+}
+let changed = restore(fromQuery(load('sessionStorage', INPUTS)));
 const query = () => new URLSearchParams(changed).toString();
 
 // Put the current values into every field except the one being typed in. A number that was refused
@@ -28,14 +37,47 @@ function fillForm(typing) {
     if (!(name in i)) continue;
     if (el.type === 'range') el.style.setProperty('--at', `${Math.min(100, Math.max(0, ((i[name] - el.min) / (el.max - el.min)) * 100))}%`);
     if (el === typing) continue;
+    if (el.type === 'date' && wrong(el)) continue;
     if (el.type === 'radio') el.checked = el.value === String(i[name]);
     else if (el.type === 'checkbox') el.checked = i[name];
     else if (el.type === 'text') { if (!wrong(el)) el.value = show(i[name]); }
     else el.value = i[name];
   }
+  const sample = TERM_QUOTES[i.years];
+  $('rate-hint').textContent = fill(t.ui.rateHint, { term: count(t.years, i.years), n: sample.count });
+  $('mode-note').textContent = t.ui[i.rateMode];
+  $('rate-info-stat').textContent = fill(t.ui.lite.rateStat, { term: count(t.years, i.years), n: sample.count, rate: sample.middle });
+  for (const button of $('term-presets').querySelectorAll('[data-band]')) {
+    const band = button.dataset.band;
+    button.dataset.rate = sample[band];
+    button.textContent = (band === 'middle' ? t.median + ' ' : '') + sample[band] + '%';
+  }
+  // Reuse the same controls, including any validation errors, instead of copying them.
+  const fees = i.hasQuote ? $('quote-fees') : $('advanced-fees');
+  if ($('fees').parentElement !== fees) fees.prepend($('fees'));
+  const near = i.carType === 'ev' && Math.abs(i.price - i.onRoad - LCT_FUEL_EFFICIENT) <= NEAR_LIMIT;
+  const roadInvalid = i.onRoad >= i.price || (wrong($('onRoad')) && !$('onRoad').dataset.cross);
+  const place = near || roadInvalid ? $('threshold-costs') : $('advanced-fees');
+  if ($('onRoad-row').parentElement !== place && document.activeElement !== $('onRoad')) {
+    place.append($('onRoad-row'));
+  }
   $('energy-hint').textContent = t.energyHint[i.carType];
-  $('quotePayment-hint').textContent = fill(t.paymentHint, { per: t.per[i.quoteCount === undefined ? i.payPeriods : 12] });
-  $('signing-row').hidden = i.carType !== 'ev';
+  $('quotePayment-hint').textContent = fill(t.paymentHint, { per: t.per[i.quoteUnit === 'rental' ? 12 : i.quoteUnit] });
+  $('electric-settings').hidden = i.carType !== 'ev';
+  $('tariffs').hidden = i.charging !== 'mix';
+  $('actualEnergy-row').hidden = i.charging !== 'actual';
+  $('value-mode').hidden = !i.earnRate;
+  $('keep-fields').hidden = !i.keepCar;
+  $('ev-fields').hidden = i.carType !== 'ev';
+  $('history').hidden = i.vehicle !== 'used';
+  $('helpBalance-row').hidden = !i.help;
+  $('partner-row').hidden = $('children-row').hidden = !i.family;
+  $('lease-rate').hidden = $('term-presets').hidden = i.hasQuote;
+  $('custom').hidden = !Object.keys(changed).some(name => {
+    const field = $(name) || form.querySelector('[name="' + name + '"]');
+    return field && $('assumptions').contains(field) && !field.closest('[hidden]') && field.name !== 'rate';
+  });
+  $('offset').textContent = i.earnRate ? t.ui.zero : t.ui.offset;
   $('quote-fields').hidden = !i.hasQuote;
 }
 
@@ -52,10 +94,51 @@ const said = () => [$('r-mini'), ...$('r-quote').querySelectorAll('h4, .bad')].m
 
 let talk;
 function draw() {
-  const r = compute(changed);
-  const out = results(r, t);
-  $('rate-row').hidden = r.quote !== null; // the quote decides the rate
+  const i = withDefaults(changed);
+  for (const field of form.querySelectorAll('[data-related]')) {
+    delete field.dataset.related;
+    flag(field, false);
+    if (field !== typed) field.value = show(i[field.name]);
+  }
+  for (const [name, reason] of Object.entries(invalidFields(i))) {
+    const field = $(name);
+    if (wrong(field)) continue;
+    field.dataset.related = 'true';
+    flag(field, true);
+    $(name+'-error').textContent = t.ui.d[reason];
+    for (let el = field.closest('details'); el; el = el.parentElement.closest('details')) el.open = true;
+  }
+  const road = $('onRoad');
+  if (road.dataset.cross) {
+    delete road.dataset.cross;
+    flag(road, false);
+  }
+  if (!wrong(road) && i.onRoad >= i.price) {
+    road.dataset.cross = 'true';
+    flag(road, true);
+    $('onRoad-error').textContent = t.ui.road;
+  }
+  for (const button of $('term-presets').querySelectorAll('[data-rate]')) {
+    button.setAttribute('aria-pressed', !wrong($('rate')) && Number(button.dataset.rate) === i.rate);
+  }
+  for (const button of $('offset-choices').querySelectorAll('[data-offset]')) {
+    button.setAttribute('aria-pressed', !wrong($('earnRate')) && Number(button.dataset.offset) === i.earnRate);
+  }
+  const invalid = [...form.querySelectorAll('[aria-invalid=true]')].find(el => !el.closest('[hidden]'));
+  if (invalid) reveal(invalid);
+  const message = invalid && (invalid.dataset.cross ? t.ui.road : t.ui.invalid + ' · ' + invalid.labels[0].textContent);
+  const out = invalid ? { mini: message, notices: `<p class="bad">${message}</p>` } : results(compute(changed), t);
+  $('copy-link').disabled = $('print').disabled = !out.lead || wrong($('targetRate'));
+  $('store-plan').disabled = plans.length >= 3 || $('print').disabled;
+  if (out.lead) $('targetRate').placeholder = String(market({input:i, baseValue:i.price-i.onRoad}).middle);
+  if (wrong($('targetRate'))) out.negotiation = '';
+  $('use-median').disabled = !wrong($('targetRate')) && i.targetRate === undefined;
+  $('copied').textContent = '';
+  $('copied').parentElement.querySelector('textarea')?.remove();
+  const expanded = document.querySelector('.rebate')?.open;
   for (const el of document.querySelectorAll('[id^="r-"]')) el.innerHTML = out[el.id.slice(2)] ?? '';
+  const rebate = document.querySelector('.rebate');
+  if (rebate && expanded) rebate.open = true;
   $('results').classList.toggle('blocked', !out.lead);
   clearTimeout(talk);
   talk = setTimeout(() => { $('live').textContent = said(); }, 700);
@@ -72,20 +155,31 @@ function update(typing) {
 function take(el) {
   const name = el.dataset.for ?? el.name;
   const value = accept(name, el.type === 'checkbox' ? String(el.checked) : el.value);
-  const empty = el.type === 'text' && el.value.trim() === '';
+  const empty = ['date', 'text'].includes(el.type) && !el.validity.badInput && el.value.trim() === '';
   if (value === undefined && !empty) return false;
-  // The payment on a quote is for one pay, so it changes with how often the visitor is paid.
-  if (name === 'payPeriods' && changed.quotePayment) changed.quotePayment = repeatPayment(changed, value);
+  if (name === 'rateMode') {
+    flag($('rate'), false);
+    if (value === 'auto') delete changed.rate;
+    else changed.rate = withDefaults(changed).rate;
+  }
+  if (name === 'rate') changed.rateMode = empty ? 'auto' : 'manual';
+  if (name === 'quoteUnit' && changed.quoteUnit !== value) {
+    delete changed.quotePayment;
+    flag($('quotePayment'), false);
+  }
   // Petrol and electricity are measured differently, so that figure starts again with the kind of
   // car. Insurance and servicing that were typed in stay.
-  if (name === 'carType') delete changed.energy;
+  if (name === 'carType') {
+    delete changed.energy;
+    flag($('energy'), false);
+  }
   if (empty) delete changed[name];
   else changed[name] = value;
   return true;
 }
 
 // A typed number counts after a pause, so that 85,000 is not worked out as 8,500 on the way there.
-// It is only called wrong once the visitor has finished with it.
+// One that is refused hides the results and stops sharing, once the visitor pauses or moves on.
 let pause;
 let typed; // the field typed in since it was entered
 function settle() {
@@ -94,32 +188,120 @@ function settle() {
   typed = undefined;
 }
 function finish() {
-  const before = query();
   settle();
-  if (query() === before) fillForm(); // only tidy: 60000 becomes 60,000
-  else update();
+  update();
 }
 
 form.addEventListener('input', ({ target: el }) => {
   if (el.type !== 'text') {
     settle();
     if (el.type === 'range') flag($(el.dataset.for), false); // the slider replaces what was typed
-    take(el);
+    const valid = take(el);
+    if (el.type === 'date') flag(el, !valid);
     update(el);
     return;
   }
   typed = el;
   clearTimeout(pause);
-  if (accept(el.name, el.value) === undefined && el.value.trim() !== '') return;
+  delete el.dataset.cross;
+  delete el.dataset.related;
+  if (accept(el.name, el.value) === undefined && el.value.trim() !== '') {
+    // The 6 of 60,000 is not a mistake yet. Leaving the field says so at once, through finish().
+    pause = setTimeout(() => { flag(el, true); draw(); }, 1000);
+    return;
+  }
   flag(el, false);
   pause = setTimeout(() => { if (take(el)) update(el); }, 250);
 });
 form.addEventListener('focusout', ({ target: el }) => { if (el === typed) finish(); });
 form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === typed) finish(); });
 
+// Hover to preview the source, or activate the button to keep the link open.
+const rateInfo = $('rate-info');
+const rateButton = $('rate-info-button');
+const ratePanel = $('rate-info-panel');
+let pinned = false;
+let hideTimer;
+function showSource(open, pin = false) {
+  clearTimeout(hideTimer);
+  pinned = pin;
+  rateButton.setAttribute('aria-expanded', String(open));
+  ratePanel.hidden = !open;
+  if (open) {
+    const space = rateButton.getBoundingClientRect().top - Math.max(0, document.querySelector('.bar').getBoundingClientRect().bottom);
+    ratePanel.classList.toggle('below', space < ratePanel.offsetHeight + 12);
+  }
+}
+rateInfo.addEventListener('pointerenter', e => {
+  if (e.pointerType === 'mouse' && !pinned) showSource(true);
+});
+rateInfo.addEventListener('pointerleave', () => {
+  if (!pinned && !ratePanel.contains(document.activeElement)) hideTimer = setTimeout(() => showSource(false), 220);
+});
+rateButton.addEventListener('click', () => showSource(!pinned, !pinned));
+rateInfo.addEventListener('focusout', e => {
+  if (!rateInfo.contains(e.relatedTarget)) showSource(false);
+});
+document.addEventListener('pointerdown', e => {
+  if (!rateInfo.contains(e.target)) showSource(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || ratePanel.hidden) return;
+  if (rateInfo.contains(document.activeElement)) rateButton.focus({ preventScroll: true });
+  showSource(false);
+});
+form.addEventListener('reset', () => showSource(false));
+
+// The optional what-if field belongs to the form but sits beside the results.
+$('targetRate').addEventListener('input', ({target}) => {
+  flag(target, !take(target));
+  update(target);
+});
+$('targetRate').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+$('use-median').addEventListener('click', () => {
+  delete changed.targetRate;
+  flag($('targetRate'), false);
+  update();
+});
+$('term-presets').addEventListener('click', ({ target }) => {
+  const button = target.closest('[data-rate]');
+  if (!button) return;
+  settle();
+  flag($('rate'), false);
+  // The median restores term-following, other presets pin a specific rate.
+  changed.rateMode = button.dataset.band === 'middle' ? 'auto' : 'manual';
+  if (changed.rateMode === 'auto') delete changed.rate;
+  else changed.rate = Number(button.dataset.rate);
+  update();
+});
+
+$('offset-choices').addEventListener('click', ({ target }) => {
+  const button = target.closest('[data-offset]');
+  if (!button) return;
+  settle();
+  flag($('earnRate'), false);
+  changed.earnRate = Number(button.dataset.offset);
+  changed.comparison = 'cash';
+  update();
+});
+
+document.querySelector('.switch').addEventListener('input', ({ target }) => {
+  settle();
+  take(target);
+  update();
+});
+$('offset').addEventListener('click', () => {
+  settle();
+  flag($('earnRate'), false);
+  changed.earnRate = changed.earnRate ? 0 : 6;
+  changed.comparison = 'cash';
+  update();
+});
+
 form.addEventListener('submit', (e) => e.preventDefault());
 form.addEventListener('reset', (e) => {
   e.preventDefault();
+  for (const el of document.querySelectorAll('#calculator details[open]')) el.open = false;
   start({});
 });
 
@@ -128,9 +310,28 @@ function start(inputs) {
   clearTimeout(pause);
   typed = undefined;
   for (const el of form.querySelectorAll('[aria-invalid=true]')) flag(el, false);
-  changed = inputs;
+  flag($('targetRate'), false);
+  changed = restore(inputs);
   update();
 }
+
+// Reveal only the sections leading to a requested control, including deep links.
+function reveal(target) {
+  for (let box = target.closest('details'); box; box = box.parentElement.closest('details')) box.open = true;
+}
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[href^="#"]');
+  const target = link && $(link.hash.slice(1));
+  if (target && !e.ctrlKey && !e.metaKey && !e.shiftKey) reveal(target);
+});
+function revealHash() {
+  const target = $(location.hash.slice(1));
+  if (target?.closest('details:not([open])')) {
+    reveal(target);
+    target.scrollIntoView({ block: 'start' });
+  }
+}
+addEventListener('hashchange', revealHash);
 
 // Links elsewhere on the page that open the fields for a quote.
 document.addEventListener('click', ({ target }) => {
@@ -171,12 +372,108 @@ async function copy(text, said, normal = () => '') {
   said.textContent = t.out.take.copied;
   setTimeout(() => { said.textContent = normal(); }, 3000);
 }
-// With nothing changed there is nothing to carry, and the link is to the calculator as it starts.
-$('copy-link').addEventListener('click', () => copy(`${location.origin}${location.pathname}#calculator${query() && '?'}${query()}`, $('copied')));
+// Do not include inactive quotes, household data or previous HELP balances.
+function activeParams() {
+  const params = new URLSearchParams(changed);
+  for (const field of form.elements) {
+    if (field.name && field.closest('[hidden]')) params.delete(field.name);
+  }
+  if (!params.size) params.set('hasQuote', 'false');
+  return params;
+}
+$('copy-link').addEventListener('click', () => {
+  const params = activeParams();
+  copy(`${location.origin}${location.pathname}#calculator?${params}`, $('copied'));
+});
 
+// Persist only explicitly saved scenarios and treat imported storage as untrusted.
+const PLAN_KEY = 'novated-lease-plans-v1';
+const words = t.ui.d;
+const safe = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+function readPlans() {
+  try {
+    return JSON.parse(load('localStorage', PLAN_KEY)).slice(0, 3).filter(plan => {
+      if (typeof plan?.query !== 'string' || typeof plan.name !== 'string') return false;
+      const input = withDefaults(fromQuery(plan.query));
+      if (input.price <= input.onRoad || Object.keys(invalidFields(input)).length) return false;
+      const r = compute(input);
+      return !r.flags.unaffordable && (!input.hasQuote || r.quote);
+    });
+  } catch { return []; }
+}
+let plans = readPlans();
+let undo;
+function showPlans() {
+  const list = plans.map(x => compute(restore(fromQuery(x.query))));
+  $('slot-count').textContent = list.length + ' / 3';
+  $('undo-plan').hidden = !undo;
+  $('store-plan').disabled = list.length >= 3 || $('print').disabled;
+  $('plan-status').textContent = list.length >= 3 ? words.full : '';
+  if (!list.length) { $('plans').innerHTML = ''; return; }
+  const conditions = r => {
+    const i = r.input;
+    return JSON.stringify([i.carType, i.price, i.salary, i.years, i.earnRate, i.valuation, i.superOnReduced,
+      i.gstPassedOn, i.start, i.signing, i.km, i.hospitalCover, i.help, i.family, r.fbtRule.rule,
+      r.runningRetail, r.totals.loan, r.totals.cash, r.baseValue, i.charging, i.partner, i.children, i.helpBalance]);
+  };
+  const aligned = new Set(list.map(conditions)).size === 1;
+  const best = Math.min(...list.map(r => r.totals.novated));
+  const row = (label, render) => `<tr><th scope="row">${label}</th>${list.map((r,k) => `<td>${render(r,k)}</td>`).join('')}</tr>`;
+  const gap = n => fill(n >= 0 ? t.ui.gain : t.ui.loss, {sum:money(Math.abs(n))});
+  const costs = r => money(r.totals.novated) + (aligned && list.length > 1 && best === r.totals.novated ? `<small>${words.lowest}</small>` : '');
+  const actions = (_, k) => `<button type="button" data-load="${k}">${words.load}</button> <button type="button" data-remove="${k}">${words.remove}</button>`;
+  $('plans').innerHTML = `${aligned ? '' : `<p class="caution">${words.different}</p>`}
+    <div class="scroll" tabindex="0"><table><thead><tr><th>${words.saved}</th>
+    ${plans.map((x,k) => `<th scope="col">${String.fromCharCode(65+k)} · ${safe(x.name)}</th>`).join('')}</tr></thead>
+    <tbody>${row(words.price,r=>money(r.input.price))}${row(words.term,r=>count(t.years,r.input.years))}
+    ${row(words.rate,r=>+r.input.rate.toFixed(2)+'%')}${row(words.principal,r=>money(r.financed))}
+    ${row(words.fees,r=>money(r.input.setupFee+r.input.adminFee*r.input.years))}
+    ${row(words.running,r=>money(r.runningRetail))}${row(t.ui.tail,r=>money(r.residualWithGst))}
+    ${row('Offset',r=>r.input.earnRate ? r.input.earnRate+'% · '+words[r.input.valuation] : '0%')}
+    ${row(words.savedTotal,costs)}${row(words.vsCash,r=>gap(r.totals.cash-r.totals.novated))}
+    ${row(words.vsLoan,r=>gap(r.totals.loan-r.totals.novated))}
+    ${row('',actions)}</tbody></table></div>`;
+}
+function persist(next, removed) {
+  try { localStorage.setItem(PLAN_KEY, JSON.stringify(next)); }
+  catch { $('plan-status').textContent = words.failed; return false; }
+  plans = next;
+  undo = removed;
+  showPlans();
+  return true;
+}
+$('store-plan').addEventListener('click', () => {
+  finish();
+  if (plans.length >= 3 || $('print').disabled) return;
+  const name = $('scenario-name').value.trim() || words.saved + ' ' + (plans.length + 1);
+  const item = { name, query: activeParams().toString() };
+  if (persist([...plans, item])) $('scenario-name').value = '';
+});
+$('plans').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.dataset.load !== undefined) {
+    const item = plans[button.dataset.load];
+    start(fromQuery(item.query));
+    $('scenario-name').value = item.name;
+    $('results').scrollIntoView({block: 'start'});
+  } else if (button.dataset.remove !== undefined) {
+    persist(plans.filter((_, k) => k !== Number(button.dataset.remove)), plans);
+  }
+});
+$('undo-plan').addEventListener('click', () => { if (undo) persist(undo); });
+showPlans();
+// The other language is often open in another tab. Without this, saving here would drop its plans.
+addEventListener('storage', (e) => {
+  if (e.key !== PLAN_KEY && e.key !== null) return;
+  plans = readPlans();
+  undo = undefined;
+  showPlans();
+});
 // A closed part would be missing on paper, so all of them open for printing and close again after.
 let closed = [];
 addEventListener('beforeprint', () => {
+  finish();
   closed = [...document.querySelectorAll('#calculator details:not([open])')];
   for (const el of closed) el.open = true;
 });
@@ -203,7 +500,7 @@ const menu = $('menu');
 const bands = [...document.querySelectorAll('main > .band')];
 const reading = new IntersectionObserver((entries) => {
   const now = entries.find((e) => e.isIntersecting)?.target;
-  if (!now) return;
+  if (!now?.id) return;
   $('lang').hash = now.id;
   // A part that is not in the menu counts as belonging to the last one before it that is.
   const link = bands.slice(0, bands.indexOf(now) + 1).map((band) => menu.querySelector(`[href="#${band.id}"]`)).findLast(Boolean);
@@ -223,11 +520,11 @@ const pin = () => {
 new ResizeObserver(pin).observe(form);
 addEventListener('resize', pin);
 
-// On a phone the results would run to five screens. Their headings carry the main figures, so the
-// parts start closed there.
-if (matchMedia('(max-width: 640px)').matches) for (const el of document.querySelectorAll('.fold')) el.open = false;
+// Keep the detailed workings available on demand, with every section expanded for print.
+for (const el of document.querySelectorAll('.fold')) el.open = false;
 
 fillForm();
 draw();
 clearTimeout(talk); // nothing to announce yet
 openLink();
+revealHash();

@@ -58,10 +58,10 @@ test('Division 293 tax is mentioned only to someone it reaches', () => {
     const shown = (input) => results(compute(input), t);
     assert.ok(!shown({}).notices.includes('293') && !shown({}).other.includes('293'));
     assert.ok(shown({ salary: 220000 }).notices.includes('$250,000'));
-    assert.ok(shown({ salary: 220000 }).other.includes('+$241'));
+    assert.ok(shown({ salary: 220000 }).other.includes('+$247'));
     // Lower with a petrol car: a line under the other effects, and no notice.
     assert.ok(!shown({ salary: 240000, carType: 'petrol' }).notices.includes('293'));
-    assert.ok(shown({ salary: 240000, carType: 'petrol' }).other.includes('−$1,005'));
+    assert.ok(shown({ salary: 240000, carType: 'petrol' }).other.includes('−$1,000'));
   }
 });
 
@@ -127,7 +127,7 @@ for (const [path, html] of Object.entries(pages)) {
 
   test(`${path}: the form has every field that a link can carry`, () => {
     const names = new Set([...html.matchAll(/<(?:input|select)[^>]* name="(\w+)"/g)].map((m) => m[1]));
-    assert.deepEqual([...names].sort(), [...Object.keys(RANGES), ...Object.keys(CHOICES)].sort());
+    assert.deepEqual([...names].sort(), ['start', ...Object.keys(RANGES), ...Object.keys(CHOICES)].sort());
   });
 }
 
@@ -156,14 +156,14 @@ test('the note that this is not advice sits under the results as well as in the 
 test('a study loan bill at tax time is shown even when the yearly total falls', () => {
   const r = compute({ price: 90000, salary: 170000, years: 1, help: true });
   assert.ok(r.helpExtra < 0 && r.taxTime.help > 5000);
-  for (const t of [en, zh]) assert.ok(results(r, t).other.includes('$5,485'));
+  for (const t of [en, zh]) assert.ok(results(r, t).other.includes('$5,481'));
 });
 
 test('what the headline leaves out is said above the results', () => {
   const said = (input, t) => results(compute(input), t).notices;
   for (const t of [en, zh]) {
     // The example's own income passes $105,000 once the reportable amount is added.
-    assert.ok(said({}, t).includes('$105,209'));
+    assert.ok(said({}, t).includes('$105,248'));
     assert.ok(!said({ salary: 150000 }, t).includes('$155'));
     // A study loan and no hospital cover: both are settled at tax time.
     assert.ok(said({ help: true, hospitalCover: false }, t).includes('$4,279'));
@@ -171,7 +171,8 @@ test('what the headline leaves out is said above the results', () => {
     assert.ok(said({ price: 95000 }, t).includes('$1,461') && said({ price: 95000 }, t).includes('$4,800'));
     assert.ok(said({ price: 97000 }, t).includes('$439'));
     assert.ok(results(compute({ earnRate: 6 }), t).totals.includes('6%'));
-    assert.ok(results(compute({}), t).terms.includes('$23,310'));
+    assert.ok(results(compute({comparison: 'loan'}), t).terms.includes('$23,443'));
+    assert.ok(results(compute({}), t).terms.includes('$11,152'));
   }
 });
 
@@ -213,7 +214,7 @@ test('the rate in a quote is placed among the others', () => {
   const quote = (quotePayment, t) => results(compute({ hasQuote: true, quotePayment }), t).quote;
   for (const t of [en, zh]) {
     assert.ok(quote(446.35, t).includes(t.out.quote.title.replace('{rate}', '9.7')));
-    for (const [payment, key] of [[425, 'cheap'], [440, 'less'], [446.35, 'same'], [455, 'more'], [480, 'dear']]) {
+    for (const [payment, key] of [[425, 'cheap'], [440, 'less'], [444.85, 'same'], [446.35, 'more'], [455, 'more'], [480, 'dear']]) {
       assert.ok(quote(payment, t).includes(t.out.quote[key].split('{')[0]), `${payment}: ${key}`);
     }
   }
@@ -297,5 +298,52 @@ test('the results read properly for every kind of visitor', () => {
       assert.equal(broken(html), null, JSON.stringify(input));
       assert.doesNotMatch(html, /(left|width):-/, JSON.stringify(input));
     }
+  }
+});
+
+test('the Lite page starts with the five main inputs and keeps advanced sections closed', () => {
+  for (const html of Object.values(pages)) {
+    const quick = html.slice(html.indexOf('<form id="form"'), html.indexOf('<details id="assumptions"'));
+    const estimate = quick.slice(0, quick.indexOf('id="quote-fields"'));
+    const primary = [...new Set([...estimate.matchAll(/ name="(\w+)"/g)].map(x => x[1]))];
+    assert.deepEqual(primary, ['hasQuote', 'carType', 'price', 'salary', 'years', 'rateMode', 'rate']);
+    assert.match(quick, /id="quote-fields" hidden/);
+    for (const id of ['assumptions', 'calculation-details', 'scenarios']) {
+      const tag = html.match(new RegExp(`<details [^>]*id="${id}"[^>]*>`))[0];
+      assert.doesNotMatch(tag, /\bopen\b/);
+    }
+    assert.match(html, /name="comparison" value="cash" checked/);
+    assert.ok(html.indexOf('id="r-threshold"') < html.indexOf('id="calculation-details"'));
+    assert.ok(html.indexOf('id="market"') > html.indexOf('id="calculation-details"'));
+    const menu = html.match(/<nav id="menu".*?<\/nav>/)[0];
+    assert.equal(menu.match(/href=/g).length, 4);
+  }
+});
+
+test('the short result uses the selected break-even rate and flags policy reversals', () => {
+  for (const t of [zh, en]) {
+    const cash = results(compute({}), t);
+    assert.match(cash.lead, /11,152/);
+    assert.match(cash.threshold, /17\.71%/);
+    assert.equal(cash.warning, '');
+    const loan = results(compute({comparison:'loan'}), t);
+    assert.match(loan.lead, /23,443/);
+    assert.match(loan.threshold, /26\.08%/);
+    const high = results(compute({rate:15}),t);
+    assert.match(high.warning, /href="#r-checks"/);
+    assert.match(high.nearby, /9\.3%/);
+    assert.match(high.negotiation, /7,733/);
+    assert.equal(results(compute({hasQuote:true}),t).threshold, undefined);
+  }
+});
+
+test('the rate disclosure starts collapsed and links to the study in both languages', () => {
+  for (const [file, t] of [['index.html', en], ['zh/index.html', zh]]) {
+    const html = pages[file];
+    assert.ok(html.includes('aria-controls="rate-info-panel" aria-expanded="false"'));
+    const source = html.split('<div id="rate-info-panel" hidden>')[1].split('</div>')[0];
+    assert.ok(source.includes(t.ui.lite.rateCaution));
+    assert.ok(source.includes(SOURCES.rates));
+    assert.match(source, /476.*9\.6%/);
   }
 });

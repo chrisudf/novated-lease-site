@@ -9,6 +9,8 @@ export const REVIEW_BY = '2027-03-18';
 export const TAX_YEAR = '2026\u2060–\u206027'; // with word joiners, so it never splits across two lines
 
 // ATO, "Tax rates – Australian resident", updated 13 August 2026.
+// ATO, resident tax rates from 1 July 2027. Later thresholds are held constant.
+export const FIRST_BAND_CUT = { from: 2028, rate: 0.01 };
 export const TAX_BRACKETS = [
   { over: 190000, base: 51370, rate: 0.45 },
   { over: 135000, base: 31020, rate: 0.37 },
@@ -31,6 +33,7 @@ export const HELP = [
 ];
 
 // ATO, "Medicare levy surcharge income, thresholds and rates", updated 22 June 2026 (single).
+export const CHILD_INCREMENT = 1500; // ATO MLS, per dependent child after the first
 export const SURCHARGE = [
   { over: 164000, rate: 0.015 },
   { over: 123000, rate: 0.0125 },
@@ -85,12 +88,55 @@ export const MOST_DEFERRED = 6;
 // novatedlease.guide, "What are novated leases really charging?", 16 December 2026: the middle
 // rate of the quotes people posted, and the two rates that half of them sit between.
 export const QUOTES = { count: 833, low: 8.4, middle: 9.7, high: 11.5 };
+// Same survey, “By lease term”. Observed quartiles, not a fitted rate curve.
+export const TERM_QUOTES = {
+  1: { count: 29, low: 8.5, middle: 10.2, high: 11.2 },
+  2: { count: 61, low: 8.3, middle: 9.6, high: 12.9 },
+  3: { count: 183, low: 8.5, middle: 10.1, high: 12.2 },
+  4: { count: 84, low: 8.3, middle: 9.5, high: 10.6 },
+  5: { count: 476, low: 8.4, middle: 9.6, high: 11.2 },
+};
 // Outside these two rates, a payment is more likely to be for another pay period than a real quote.
 export const LIKELY_RATES = [5, 25];
 
 // Starting values. All of them can be changed on the page.
 export const DEFAULTS = {
+  insuranceGST: undefined,
+  oldEnd: undefined,
+  newEnd: undefined,
+  targetRate: undefined,
+  deposit: 0,
+  loanFee: 0,
+  extras: 0,
+  ctp: 0,
+  regoGST: 0,
+  ctpGST: 0,
+  power: 17,
+  homePrice: 30,
+  publicPrice: 60,
+  solarPrice: 8,
+  publicShare: 20,
+  solarShare: 0,
+  actualEnergy: 820.5,
+  oldValue: 25000,
+  oldRun: 5500,
+  loanPeriods: 12,
+  valuation: 'today',
+  firstIns: false,
+  charging: 'budget',
+  keepCar: false,
+  comparison: 'cash',
+  vehicle: 'new',
+  firstUse: 'unknown',
+  lctHistory: 'unknown',
+  family: false,
+  partner: 0,
+  children: 0,
+  helpBalance: undefined,
+  start: '',
   hasQuote: false,
+  quotePrincipal: undefined,
+  timing: 'advance',
   quotePayment: undefined, // no guess here: it has to come from the visitor's own quote
   quoteCount: undefined, // only for a quote that lists its monthly payments, such as 35 over three years
   carType: 'ev',
@@ -100,7 +146,7 @@ export const DEFAULTS = {
   years: 5,
   payPeriods: 26,
   signing: 'now',
-  rate: QUOTES.middle,
+  rateMode: 'auto',
   setupFee: 500,
   adminFee: 300, // the same survey: about the middle of the providers' yearly fees
   km: 15000, // the distance RAC uses in its Car Running Costs guide
