@@ -1,17 +1,11 @@
 // Turns a calculation into HTML. build.mjs uses it for the example, app.mjs for the visitor's numbers.
 import { payLines, roundTogether, terms } from './calc.mjs';
-import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
+import { CAR_LIMIT, CCS_STEP, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
 
 export function money(n) {
   const r = Math.round(n);
   return `${r < 0 ? '−' : ''}$${Math.abs(r).toLocaleString('en-AU')}`;
 }
-// A typed number, or NaN. NFKC turns the full-width digits and commas of Chinese keyboards into plain ones.
-export function readNumber(text) {
-  const plain = text.normalize('NFKC').replace(/[,$%\s]/g, '');
-  return plain === '' ? NaN : Number(plain);
-}
-
 const signed = (n) => (Math.round(n) > 0 ? '+' : '') + money(n);
 const percent = (x) => +(x * 100).toFixed(2);
 
@@ -22,7 +16,7 @@ export const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => {
 });
 export const count = (text, n) => fill(n === 1 ? text.one : text.many, { n });
 
-// Amounts set by the law that the text mentions.
+// Figures from the law and from the survey of quotes that the text mentions.
 const middle = TAX_BRACKETS[2];
 export const LIMITS = {
   bracket: money(middle.over),
@@ -33,6 +27,10 @@ export const LIMITS = {
   cap: money(EV_BILL.priceCap),
   ccsStep: money(CCS_STEP),
   superBase: money(SUPER_BASE),
+  quotes: QUOTES.count,
+  low: QUOTES.low,
+  middle: QUOTES.middle,
+  high: QUOTES.high,
 };
 
 // Rows of label, bar and amount, all drawn from the same zero line. Pass `full` when the bars
@@ -68,11 +66,30 @@ function lead(r, t, per) {
   return figure(t.out.drop, p.less, 'drop') + saved('loan', r.savedAYear.vsLoan) + saved('cash', r.savedAYear.vsCash);
 }
 
+// The rate behind the visitor's own quote, and where it sits among the quotes in the survey.
+function quote(r, t, per) {
+  const o = t.out.quote;
+  if (!r.input.hasQuote) return '';
+  if (r.flags.residualOdd) return `<p class="bad">${fill(o.residualOdd, { rate: r.input.rate })}</p>`;
+  if (r.flags.quoteOdd) return `<p class="bad">${fill(o.odd, { per, rate: r.input.rate })}</p>`;
+  if (!r.quote) return `<p class="note">${fill(o.waiting, { rate: r.input.rate })}</p>`;
+  const rate = Math.round(r.input.rate * 10) / 10;
+  const values = { ...LIMITS, rate: rate.toFixed(1), extra: money(Math.abs(r.quote.extra)) };
+  const verdict = rate < QUOTES.low ? o.cheap : rate > QUOTES.high ? o.dear
+    : rate < QUOTES.middle ? o.less : rate > QUOTES.middle ? o.more : o.same;
+  // The scale runs from 5% to 15%, which takes in nearly all of the survey.
+  const at = (x) => Math.min(100, Math.max(0, (x - 5) * 10)).toFixed(1);
+  const label = (x) => `<span style="left:${at(x)}%">${x}%</span>`;
+  return `<h4>${fill(o.title, values)}</h4>
+<div class="scale" aria-hidden="true"><i style="left:${at(QUOTES.low)}%;width:${(at(QUOTES.high) - at(QUOTES.low)).toFixed(1)}%"></i><b style="left:${at(QUOTES.middle)}%"></b><em style="left:${at(rate)}%"></em>${[QUOTES.low, QUOTES.middle, QUOTES.high].map(label).join('')}</div>
+<p>${fill(verdict, values)}</p><p class="note">${fill(o.scale, values)}</p><p class="note">${o.note}</p>`;
+}
+
 function notices(r, t) {
   const n = t.out.notices;
   const values = { ...LIMITS, pct: Math.round(r.flags.heavy * 100), adjustment: money(r.luxuryAdjustment) };
-  if (r.flags.unaffordable) return `<p class="bad">${n.unaffordable}</p>`;
   return [
+    r.flags.lowResidual && ['bad', n.lowResidual],
     r.flags.heavy > 0.4 && ['bad', n.heavy],
     r.flags.overLuxuryLimit && ['bad', n.overLuxuryLimit],
     r.flags.bill && ['', n.bill],
@@ -87,7 +104,7 @@ function bills(r, t, per) {
   const perPay = Object.fromEntries(Object.entries(r.bills).map(([k, v]) => [k, v / r.input.payPeriods]));
   const rows = Object.entries(roundTogether(perPay, total)).filter(([, v]) => v)
     .map(([k, value]) => ({ label: k === 'energy' ? t.out.bills.energy[r.input.carType] : t.out.bills[k], value }));
-  return `<h4>${fill(t.out.bills.title, { amount: money(total), per })}</h4>${bars(rows)}<p class="note">${t.out.bills.note}</p>`;
+  return [fill(t.out.bills.title, { amount: money(total), per }), `${bars(rows)}<p class="note">${t.out.bills.note}</p>`];
 }
 
 function parts(r, t) {
@@ -96,7 +113,7 @@ function parts(r, t) {
   const rows = Object.entries(roundTogether(r.breakdown, total)).filter(([, v]) => v)
     .map(([k, value]) => ({ label: p[k], value, text: signed(value) }));
   const title = Math.round(total) >= 0 ? p.ahead : p.behind;
-  return `<h4>${fill(title, { amount: money(Math.abs(total)) })}</h4>${bars(rows)}<p class="note">${fill(p.note, { loanRate: r.input.loanRate })}</p>`;
+  return [fill(title, { amount: money(Math.abs(total)) }), `${bars(rows)}<p class="note">${fill(p.note, { loanRate: r.input.loanRate })}</p>`];
 }
 
 function totals(r, t) {
@@ -104,7 +121,7 @@ function totals(r, t) {
   const rows = ['novated', 'loan', 'cash'].map((k) => ({
     label: fill(o[k], { loanRate: r.input.loanRate }), value: r.totals[k], kind: k === 'novated' ? 'plus' : 'other',
   }));
-  return `<h4>${fill(o.title, { years: count(t.years, r.input.years) })}</h4>${bars(rows)}<p class="note">${o.note}</p>`;
+  return [fill(o.title, { years: count(t.years, r.input.years) }), `${bars(rows)}<p class="note">${o.note}</p>`];
 }
 
 function termTable(r, t, per) {
@@ -113,7 +130,7 @@ function termTable(r, t, per) {
     ? `<td colspan="3">${o.tooMuch}</td>`
     : `<td>${money(payLines(x).less)}</td><td>${money(x.savedAYear.vsLoan)}</td><td>${money(x.residualWithGst)}</td>`);
   const rows = terms(r.input).map((x) => `<tr${x.input.years === r.input.years ? ' class="now"' : ''}><th scope="row">${count(t.years, x.input.years)}</th>${cells(x)}</tr>`);
-  return `<h4>${o.title}</h4><table class="plain"><thead><tr>${o.cols.map((c) => `<th scope="col">${fill(c, { per })}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  return [o.title, `<table class="plain"><thead><tr>${o.cols.map((c) => `<th scope="col">${fill(c, { per })}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${r.quote ? `<p class="note">${o.quoted}</p>` : ''}`];
 }
 
 function end(r, t) {
@@ -121,15 +138,14 @@ function end(r, t) {
   const residual = Math.round(r.residual);
   const total = Math.round(r.residualWithGst);
   const values = { residual: money(residual), gst: money(total - residual), years: count(t.years, r.input.years), pct: percent(RESIDUAL[r.input.years]) };
-  return `<h4>${fill(o.title, { amount: money(total) })}</h4><p>${fill(o.text, values)}</p>`;
+  return [fill(o.title, { amount: money(total) }), `<p>${fill(r.flags.ownResidual ? o.quoted : o.text, values)}</p>`];
 }
 
 function leave(r, t) {
   const o = t.out.leave;
   const rows = r.leaving.owed.map((x) => ({ label: count(o.after, x.year), value: x.amount, kind: 'other' }));
-  const title = `<h4>${fill(o.title, { amount: money(r.leaving.monthly) })}</h4>`;
-  if (!rows.length) return `${title}<p>${o.textShort}</p>`;
-  return `<div>${title}<p>${o.text}</p></div><div>${bars(rows)}<p class="note">${o.note}</p></div>`;
+  const title = fill(o.title, { amount: money(r.leaving.monthly) });
+  return [title, rows.length ? `<p>${o.text}</p><div>${bars(rows)}<p class="note">${o.note}</p></div>` : `<p>${o.textShort}</p>`];
 }
 
 function other(r, t) {
@@ -143,7 +159,7 @@ function other(r, t) {
     !r.input.hospitalCover && [o.surcharge, signed(r.taxTime.surcharge), pick(r.taxTime.surcharge, o.surchargeMore, o.surchargeLess, o.surchargeSame)],
     [o.super, fill(o.superYear, { amount: money(-r.superLost) }), Math.round(r.superLost) ? o.superText : fill(o.superNone, LIMITS)],
   ].filter(Boolean);
-  return `<h4>${o.title}</h4><dl>${rows.map(([name, amount, text]) => `<div><dt>${name}</dt><dd><strong>${amount}</strong> ${text}</dd></div>`).join('')}</dl>`;
+  return [o.title, `<dl>${rows.map(([name, amount, text]) => `<div><dt>${name}</dt><dd><strong>${amount}</strong> ${text}</dd></div>`).join('')}</dl>`];
 }
 
 function workings(r, t) {
@@ -152,7 +168,7 @@ function workings(r, t) {
     ['price', money(r.input.price)], ['gst', money(-r.gstCredit)], ['setup', money(r.input.setupFee)], ['financed', money(r.financed), 'sum'],
     ['payment', money(r.payment)], ['interest', money(r.leaseInterest)], ['residual', money(r.residual)],
   ].map(([k, v, cls]) => `<tr class="${cls ?? ''}"><th scope="row">${o[k]}</th><td>${v}</td></tr>`).join('');
-  return `<h4>${o.title}</h4><table class="plain"><tbody>${lines}<tr><th scope="row">${o.fbt}</th><td>${percent(r.fbtRule.rate)}%</td></tr></tbody></table><p class="note">${fill(o.rules[r.fbtRule.rule], LIMITS)}</p>`;
+  return [o.title, `<table class="plain"><tbody>${lines}<tr><th scope="row">${o.fbt}</th><td>${percent(r.fbtRule.rate)}%</td></tr></tbody></table><p class="note">${fill(o.rules[r.fbtRule.rule], LIMITS)}</p>`];
 }
 
 function mini(r, t, per) {
@@ -161,22 +177,25 @@ function mini(r, t, per) {
   return `<span>${fill(o.drop, { amount: money(payLines(r).less), per })}</span> <span>${fill(Math.round(saved) >= 0 ? o.ahead : o.behind, { amount: money(Math.abs(saved)) })}</span>`;
 }
 
+// The assumptions that move the result most, so that nobody has to open the panel to see them.
+const assumed = (r, t) => fill(r.quote ? t.out.assumed.quoted : t.out.assumed.usual, {
+  rate: r.input.rate, km: r.input.km.toLocaleString('en-AU'), insurance: money(r.input.insurance),
+});
+
+// The parts under a heading that opens and closes. Each gives its title and what is under it.
+const FOLDS = { bills, parts, totals, terms: termTable, end, leave, other, workings };
+
 // Every part of the results, by the name of the element it goes in.
 export function results(r, t) {
   const per = t.per[r.input.payPeriods];
-  if (r.flags.unaffordable) return { notices: notices(r, t), mini: `<span>${t.out.notices.unaffordable}</span>` };
-  return {
-    lead: lead(r, t, per),
-    notices: notices(r, t),
-    slip: payslip(r, t),
-    bills: bills(r, t, per),
-    parts: parts(r, t),
-    totals: totals(r, t),
-    terms: termTable(r, t, per),
-    end: end(r, t),
-    leave: leave(r, t),
-    other: other(r, t),
-    workings: workings(r, t),
-    mini: mini(r, t, per),
+  if (r.flags.unaffordable) {
+    const why = t.out.notices.unaffordable;
+    return { notices: `<p class="bad">${why}</p>`, mini: `<span>${why}</span>`, assumed: assumed(r, t) };
+  }
+  const out = {
+    lead: lead(r, t, per), quote: quote(r, t, per), notices: notices(r, t), slip: payslip(r, t),
+    mini: mini(r, t, per), assumed: assumed(r, t),
   };
+  for (const [name, make] of Object.entries(FOLDS)) [out[`${name}-title`], out[name]] = make(r, t, per);
+  return out;
 }

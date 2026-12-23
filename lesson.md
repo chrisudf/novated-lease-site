@@ -44,3 +44,33 @@
 - **Lesson**: base a warning on the figure it is about, and use it everywhere that figure appears.
 - Covered by: `a car that costs more than the salary is flagged` and `lease lengths the pay cannot
   cover are marked in the table`.
+
+## 6. A number that is half typed is not a mistake
+
+- **Symptom**: typing a payment of 446 blanked all the results at "44", because no rate explains $44.
+- **Cause**: an impossible quote stopped the whole calculation, as a car dearer than the pay does.
+- **Fix**: the assumed rate stands until the quote makes sense, and one line says what to check.
+- **Lesson**: try each field one key at a time. Whatever a half-typed number does happens to
+  everyone.
+- Covered by: `a payment that no rate explains gives no rate`.
+
+## 7. An empty `aria-current` means "no"
+
+- **Symptom**: none on screen, where the style matched. Screen readers would not have heard which
+  part of the menu is current.
+- **Cause**: `toggleAttribute` writes `aria-current=""`, and an empty value counts as false.
+- **Fix**: `setAttribute('aria-current', 'true')`.
+- **Lesson**: `toggleAttribute` is for `hidden`, `open` and other on/off attributes. ARIA states
+  need a value.
+- Not covered by a test: it is set in the browser.
+
+## 8. People fill in a form from the top, and an error should name what they skipped
+
+- **Symptom**: a correct monthly payment was multiplied by 26/12 when the visitor went on to choose
+  "Monthly". With the example price left in place, the message listed three things to check, all of
+  them right, and not the price.
+- **Cause**: both were written with a finished form in mind.
+- **Fix**: a payment that didn't fit stays as typed when the pay period changes, and the messages
+  start with the price and the lease length.
+- **Lesson**: test a form in the order it is laid out, with every later field still at its default.
+- Covered by: `a payment follows a change in how often the visitor is paid`.

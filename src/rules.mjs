@@ -66,8 +66,16 @@ export const COMPANY_TAX = 0.3;
 // Same definition as the rate survey behind the default rate below.
 export const DEFERRED_MONTHS = 2;
 
+// novatedlease.guide, "What are novated leases really charging?", 16 December 2026: the middle
+// rate of the quotes people posted, and the two rates that half of them sit between.
+export const QUOTES = { count: 833, low: 8.4, middle: 9.7, high: 11.5 };
+// Above this, a payment is more likely to be for another pay period than a real quote.
+export const LIKELY_RATE = 25;
+
 // Starting values. All of them can be changed on the page.
 export const DEFAULTS = {
+  hasQuote: false,
+  quotePayment: undefined, // no guess here: it has to come from the visitor's own quote
   carType: 'ev',
   price: 60000,
   onRoadShare: 0.05,
@@ -75,9 +83,9 @@ export const DEFAULTS = {
   years: 5,
   payPeriods: 26,
   signing: 'now',
-  rate: 9.7, // novatedlease.guide: median of 833 posted quotes, 16 December 2026
+  rate: QUOTES.middle,
   setupFee: 500,
-  adminFee: 300, // same survey: about the middle of the providers' yearly fees
+  adminFee: 300, // the same survey: about the middle of the providers' yearly fees
   km: 15000, // the distance RAC uses in its Car Running Costs guide
   loanRate: 7.59, // Finder: average fixed car loan rate, December 2026
   help: false,
@@ -126,6 +134,13 @@ export const SOURCES = {
   early: 'https://novatedlease.guide/risks/early-termination/',
   loan: 'https://www.finder.com.au/car-loans',
   insurance: 'https://www.choice.com.au/money/insurance/car/articles/the-cost-of-insuring-electric-vehicles',
+  carloan: 'https://moneysmart.gov.au/loans/car-loans',
+  steps: 'https://www.maxxia.com.au/news/novated-leasing/how-to-get-a-novated-lease',
+  who: 'https://www.smart.com.au/news-and-reviews/novated-lease-eligibility/',
+  visa: 'https://www.angleauto.com.au/novated-lease/',
+  quote: 'https://novatedlease.guide/start-here/how-to-read-a-novated-lease-quote/',
+  saved: 'https://novatedlease.guide/costs-and-savings/why-tax-saved-is-wrong/',
+  reserve: 'https://novatedlease.guide/special-and-policy/smart-leasing-millarx-payment-structure/',
   running: 'https://rac.com.au/horizons/drive/car-running-costs-2026',
   fuel: 'https://convenienceworldmagazine.com.au/weekly-petrol-prices-13-12-26/',
 };

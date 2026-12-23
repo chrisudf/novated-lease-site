@@ -1,7 +1,8 @@
 import {
   TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, DEFAULTS, LIKELY_RATE, QUOTES, RUNNING,
 } from './rules.mjs';
+import { RANGES } from './fields.mjs';
 
 export function incomeTax(taxable) {
   const b = TAX_BRACKETS.find((x) => taxable > x.over);
@@ -43,6 +44,19 @@ export function leasePayment(financed, residual, months, yearlyRate) {
   return (financed - residual * (1 + r) ** -months) / factor;
 }
 
+// The yearly rate that a quoted payment works out at, or NaN when none fits. The payment goes up
+// with the rate, so halving the range closes in on it.
+export function impliedRate(financed, residual, months, payment) {
+  let [low, high] = [0, RANGES.rate[1]];
+  const tooLow = (rate) => leasePayment(financed, residual, months, rate) < payment;
+  if (!tooLow(low) || tooLow(high)) return NaN;
+  for (let k = 0; k < 40; k++) {
+    const middle = (low + high) / 2;
+    if (tooLow(middle)) low = middle; else high = middle;
+  }
+  return high;
+}
+
 // What is still owed on the lease after `elapsed` months, before GST and any break fee.
 export function leaseBalance(payment, residual, months, yearlyRate, elapsed) {
   const r = yearlyRate / 100 / 12;
@@ -73,10 +87,14 @@ export function luxuryAdjustment(financed, residual, months, carLimit = CAR_LIMI
   return Math.max(0, (lostDeductions * COMPANY_TAX) / (1 - COMPANY_TAX) / months);
 }
 
+// The GST in the price that the finance company claims back.
+const gstOnCar = (i) => Math.min(i.price - i.onRoad, CAR_LIMIT) / 11;
+
 // Fill in anything the visitor has not typed.
 export function withDefaults(input) {
   const i = { ...DEFAULTS, ...RUNNING[input.carType ?? DEFAULTS.carType], ...input };
   i.onRoad = Math.min(i.price, input.onRoad ?? Math.round((i.price * i.onRoadShare) / 100) * 100);
+  i.quoteResidual = input.quoteResidual ?? Math.round((i.price - gstOnCar(i)) * RESIDUAL[i.years] * (1 + GST));
   return i;
 }
 
@@ -89,12 +107,23 @@ export function compute(input) {
 
   // The car and the finance.
   const baseValue = i.price - i.onRoad;
-  const gstCredit = Math.min(baseValue, CAR_LIMIT) / 11;
+  const gstCredit = gstOnCar(i);
   const cost = i.price - gstCredit;
   const financed = cost + i.setupFee;
-  const residual = cost * RESIDUAL[i.years];
+  const payments = months - DEFERRED_MONTHS;
+  // A quote brings its own residual and payment, and the rate follows from them. The amount taken
+  // from each pay runs over the whole lease, the payments behind it only start after the deferral.
+  // Until there is a payment that makes sense, the assumed rate stands.
+  const smallest = cost * RESIDUAL[i.years];
+  // A residual as large as the finance leaves nothing to pay off, so it is a slip of the keyboard.
+  const residualOdd = i.hasQuote && exGst(i.quoteResidual) >= financed;
+  const residual = i.hasQuote && !residualOdd ? exGst(i.quoteResidual) : smallest;
+  const typed = i.hasQuote && !residualOdd && i.quotePayment !== undefined;
+  const quotedRate = typed ? impliedRate(financed, residual, months, (i.quotePayment * i.payPeriods * i.years) / payments) : NaN;
+  const quoted = !Number.isNaN(quotedRate);
+  if (quoted) i.rate = quotedRate;
   const payment = leasePayment(financed, residual, months, i.rate);
-  const rentals = payment * (months - DEFERRED_MONTHS);
+  const rentals = payment * payments;
   const gstKept = i.gstPassedOn ? 0 : rentals * GST;
 
   // Running costs a year. The first year's rego is already in the drive-away price, rego has no
@@ -189,6 +218,8 @@ export function compute(input) {
     savedAYear: { vsLoan: (loan - novated) / i.years, vsCash: (cash - novated) / i.years },
     breakdown,
     superLost,
+    // How much more the lease payments come to than at the middle rate of the survey.
+    quote: quoted ? { rate: quotedRate, extra: rentals - leasePayment(financed, residual, months, QUOTES.middle) * payments } : null,
     luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,
     incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP },
     leaving: {
@@ -199,6 +230,12 @@ export function compute(input) {
       })),
     },
     flags: {
+      residualOdd,
+      quoteOdd: typed && !quoted,
+      // A residual of the visitor's own, and one below the smallest allowed. The second leaves some
+      // room, because the price here may be a little different from the one on the quote.
+      ownResidual: Math.abs(residual - smallest) >= 1,
+      lowResidual: residual < smallest * 0.98,
       unaffordable: payLines({ input: i, payslip }).after.net <= 0,
       heavy: (preTax - taxSaved + postTax) / takeHomeBefore,
       bill: ['ev-full-discount', 'ev-part-discount'].includes(fbtRule.rule),
@@ -208,8 +245,17 @@ export function compute(input) {
   };
 }
 
-// The same car and salary over each lease length.
-export const terms = (input) => Object.keys(RESIDUAL).map((years) => compute({ ...input, years: Number(years) }));
+// The payment on a quote after a change in how often the visitor is paid. One that fitted is turned
+// into the new period. One that didn't was probably typed for the new period already, so it stays.
+export function repeatPayment(input, payPeriods) {
+  const { quote, input: before } = compute({ ...input, hasQuote: true });
+  return quote && quote.rate <= LIKELY_RATE ? (input.quotePayment * before.payPeriods) / payPeriods : input.quotePayment;
+}
+
+// The same car and salary over each lease length. A quote covers its own length only, so the
+// others take its rate and the smallest residual allowed.
+export const terms = (input) => Object.keys(RESIDUAL).map(Number)
+  .map((years) => compute({ ...input, years, hasQuote: input.hasQuote && years === input.years }));
 
 // One pay, in whole dollars. The nets are added up from the rounded lines, so that what the
 // visitor sees on the payslip always sums.
