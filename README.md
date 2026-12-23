@@ -7,6 +7,7 @@ rate in a quote. English at `/`, Chinese at `/zh/`.
 ```
 node build.mjs                              # writes the site to dist/
 node --test
+node check-links.mjs                        # asks each source whether it is still there
 python -m http.server 8331 --directory dist
 ```
 
@@ -94,6 +95,11 @@ test fails if the pages start to fetch anything from elsewhere.
 5. Move `REVIEW_BY` to the next date below. From that day one test fails, here and in the weekly
    run on GitHub, until the page has been read again. GitHub switches the weekly run off after 60
    days without a commit, and says so by email.
+
+`check-links.mjs` runs every Monday on GitHub and fails when a source has gone (404, or a site
+that no longer exists). A site that turns the check away, as some do with anything that is not a
+browser, is listed but does not fail it. A page that is still there can still have changed, so this
+does not replace reading the sources.
 
 Next dates to watch: **18 March 2027** (Senate committee report on the electric car bill),
 **1 April 2027** (the bill's first start date) and **1 July 2027** (new tax year).

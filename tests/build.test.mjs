@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { assets, files, pages } from '../build.mjs';
+import { verdict } from '../check-links.mjs';
 import { compute } from '../src/calc.mjs';
 import { CHOICES, RANGES, accept, fromLink, fromQuery, readNumber } from '../src/fields.mjs';
 import { CHECKED, REVIEW_BY, SOURCES } from '../src/rules.mjs';
@@ -27,6 +28,14 @@ test('Chinese and English have the same parts and use the same values', () => {
   const moved = /^\.out\.drop\.(label|unit)/;
   const list = (t) => shape(t).filter((x) => !moved.test(x));
   assert.deepEqual(list(zh), list(en));
+});
+
+test('the weekly check only calls a source gone when its site says so', () => {
+  for (const status of [200, 204, 301, 304]) assert.equal(verdict(status), 'ok');
+  for (const status of [404, 410, 400]) assert.equal(verdict(status), 'broken');
+  // Turned away, or the site is having a bad day: neither says the page has gone.
+  for (const status of [401, 403, 429, 500, 503]) assert.equal(verdict(status), 'unsure');
+  for (const url of Object.values(SOURCES)) assert.equal(new URL(url).protocol, 'https:');
 });
 
 test('every source has a name in both languages, and no name is left over', () => {
