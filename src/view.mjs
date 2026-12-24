@@ -46,7 +46,7 @@ export function bars(rows, full) {
     const left = ((Math.min(r.value, 0) - low) / span) * 100;
     const width = (Math.abs(r.value) / span) * 100;
     const kind = r.kind ?? (r.value < 0 ? 'minus' : 'plus');
-    return `<li class="${kind}"><span>${r.label}</span><i aria-hidden="true"><b style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></b></i><em>${r.text ?? money(r.value)}</em></li>`;
+    return `<li class="${kind}"><span>${r.label}</span><i aria-hidden="true"><b style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></b></i><em>${r.text ?? money(r.value)}</em>${r.note ? `<small>${r.note}</small>` : ''}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -206,11 +206,22 @@ function totals(r, t) {
   const rows = ['novated', 'loan', 'cash'].map((k) => ({
     label: fill(o[k], { loanRate: r.input.loanRate }), value: r.totals[k], kind: k === 'novated' ? 'plus' : 'other',
   }));
+  // Nobody expects a cash price to include years of running costs, so the parts of the cash and loan totals are spelled out.
+  // With an offset rate the total is a value at one date, and these would not add up to it.
+  const [, loan, cash] = rows;
   rows.sort((a, b) => a.value - b.value);
   rows.forEach((x, n) => {
     x.kind = n ? 'other' : 'best';
     if (!n) x.label += ` · ${t.ui.cheapest}`;
   });
+  const price = [o.price, Math.round(r.input.price)];
+  const running = [o.running, Math.round(cash.value) - price[1]];
+  const interest = [r.input.loanFee ? o.interestFees : o.interest, Math.round(loan.value) - Math.round(cash.value)];
+  const parts = (...items) => (r.input.earnRate ? '' : `<span class="parts">${items.map(([label, value], n) =>
+    `<span>${label} <strong>${n ? '+ ' : ''}${money(value)}</strong></span>`).join(' ')}</span> `);
+  const link = `<a href="#vehicle-settings">${o.setRunning}</a>`;
+  cash.note = parts(price, running) + link;
+  loan.note = parts(price, interest, running) + link;
   const note = r.input.earnRate && r.input.valuation === 'future' ? fill(t.ui.d.futureNote, {rate:r.input.earnRate})
     : r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
   return [fill(t.ui.period, { term: count(t.years, r.input.years) }) + (r.input.earnRate ? ' · ' + basis(r, t.ui) : ''), `${bars(rows)}<p class="note">${note}</p>`];
