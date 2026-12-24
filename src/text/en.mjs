@@ -489,7 +489,8 @@ export default {
     totals: {
       title: 'Total cost over {years}, with the car yours at the end',
       novated: 'Novated lease', loan: 'Car loan at {loanRate}%', cash: 'Paying cash',
-      cashSplit: 'Car {price} + {term} of running costs {running}', setRunning: 'Change running costs',
+      cashSplit: 'Car {price} + {term} of running costs {running}', loanSplit: 'Car {price} + {charges} {interest} + running costs {running}',
+      interest: 'interest', interestFees: 'interest and fees', setRunning: 'Change running costs',
       note: 'The lease includes the residual. What your cash could have earned elsewhere is not counted. To include it, enter an offset rate under “Compare how you pay”.',
       noteEarn: 'The lease includes the residual. Each total is in today’s money: what you would have to set aside now, earning {earnRate}% a year, to meet the payments as they fall due.',
     },

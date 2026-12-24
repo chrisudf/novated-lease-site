@@ -390,3 +390,18 @@ test('every running cost is set in the section that the cash total links to', ()
     for (const field of ['km', 'energy', 'insurance', 'service', 'rego']) assert.ok(section.includes(`name="${field}"`), `${name}: ${field}`);
   }
 });
+
+test('the parts of the cash and loan totals add up, and are left out with an offset rate', () => {
+  const read = (text) => text.match(/\$[\d,]+/g).map((x) => Number(x.replace(/[$,]/g, '')));
+  const parts = (input, t) => [...Object.values(results(compute(input), t)).join('')
+    .matchAll(/<em>([^<]+)<\/em><small><span>([^<]+)<\/span>/g)].map((m) => [read(m[1])[0], read(m[2]), m[2]]);
+  for (const t of [en, zh]) {
+    for (const input of [{}, { price: 62918 }, { price: 62918, loanFee: 10, deposit: 5000, years: 3 }, { loanRate: 0 }]) {
+      const rows = parts(input, t);
+      assert.deepEqual(rows.map((x) => x[1].length).sort(), [2, 3], JSON.stringify(input));
+      for (const [total, amounts] of rows) assert.equal(amounts.reduce((a, b) => a + b), total, JSON.stringify(input));
+      assert.equal(rows.some((x) => x[2].includes(t.out.totals.interestFees)), Boolean(input.loanFee));
+    }
+    assert.equal(parts({ earnRate: 6 }, t).length, 0);
+  }
+});

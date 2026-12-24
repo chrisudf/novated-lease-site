@@ -489,7 +489,8 @@ export default {
     totals: {
       title: '{years}一共花多少（最后车都归你）',
       novated: 'Novated lease', loan: '车贷，利率 {loanRate}%', cash: '付全款',
-      cashSplit: '落地价 {price} + {term}养车费 {running}', setRunning: '修改养车费',
+      cashSplit: '落地价 {price} + {term}养车费 {running}', loanSplit: '落地价 {price} + {charges} {interest} + 养车费 {running}',
+      interest: '利息', interestFees: '利息和手续费', setRunning: '修改养车费',
       note: 'novated lease 已经包括尾款。没有计算现金拿去投资或还房贷能带来的收益。可以在“购车方式对比”中填写 Offset 年利率。',
       noteEarn: '租赁成本已包含尾款。每个总数都折成了今天的钱：现在要留出多少、按每年 {earnRate}% 生息，才够付以后陆续到期的款项。',
     },
