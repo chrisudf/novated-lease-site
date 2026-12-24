@@ -214,12 +214,14 @@ function totals(r, t) {
     x.kind = n ? 'other' : 'best';
     if (!n) x.label += ` · ${t.ui.cheapest}`;
   });
-  const values = { price: money(r.input.price), term: count(t.years, r.input.years),
-    running: money(Math.round(cash.value) - Math.round(r.input.price)),
-    charges: r.input.loanFee ? o.interestFees : o.interest, interest: money(Math.round(loan.value) - Math.round(cash.value)) };
-  const split = (words) => (r.input.earnRate ? '' : `<span>${fill(words, values)}</span>`);
-  loan.note = split(o.loanSplit);
-  cash.note = `${split(o.cashSplit)} <a href="#vehicle-settings">${o.setRunning}</a>`;
+  const price = [o.price, Math.round(r.input.price)];
+  const running = [o.running, Math.round(cash.value) - price[1]];
+  const interest = [r.input.loanFee ? o.interestFees : o.interest, Math.round(loan.value) - Math.round(cash.value)];
+  const parts = (...items) => (r.input.earnRate ? '' : `<span class="parts">${items.map(([label, value], n) =>
+    `<span>${label} <strong>${n ? '+ ' : ''}${money(value)}</strong></span>`).join(' ')}</span> `);
+  const link = `<a href="#vehicle-settings">${o.setRunning}</a>`;
+  cash.note = parts(price, running) + link;
+  loan.note = parts(price, interest, running) + link;
   const note = r.input.earnRate && r.input.valuation === 'future' ? fill(t.ui.d.futureNote, {rate:r.input.earnRate})
     : r.input.earnRate ? fill(o.noteEarn, { earnRate: r.input.earnRate }) : o.note;
   return [fill(t.ui.period, { term: count(t.years, r.input.years) }) + (r.input.earnRate ? ' · ' + basis(r, t.ui) : ''), `${bars(rows)}<p class="note">${note}</p>`];

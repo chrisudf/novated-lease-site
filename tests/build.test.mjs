@@ -377,15 +377,15 @@ test('the cash total says that it includes running costs, and its two parts add 
   for (const [name, title] of [['index.html', 'including running costs'], ['zh/index.html', '含养车费']]) {
     const part = pages[name].split('id="r-totals-title"')[1].split('</ul>')[0];
     assert.ok(part.includes(title), name);
-    const [, total, split] = part.match(/<em>([^<]+)<\/em><small><span>([^<]+)<\/span>/);
+    const [, total, split] = part.match(/<em>([^<]+)<\/em><small>(.*?)<\/small>/);
     const [price, running] = split.match(/\$[\d,]+/g).map((x) => Number(x.replace(/[$,]/g, '')));
     assert.equal(price + running, Number(total.replace(/[$,]/g, '')), name);
   }
 });
 
-test('every running cost is set in the section that the cash total links to', () => {
+test('every running cost is set in the section that the cash and loan totals link to', () => {
   for (const name of ['index.html', 'zh/index.html']) {
-    assert.ok(pages[name].includes('<a href="#vehicle-settings">'), name);
+    assert.equal(pages[name].split('<a href="#vehicle-settings">').length, 3, name);
     const section = pages[name].split('id="vehicle-settings"')[1].split('</section>')[0];
     for (const field of ['km', 'energy', 'insurance', 'service', 'rego']) assert.ok(section.includes(`name="${field}"`), `${name}: ${field}`);
   }
@@ -394,7 +394,7 @@ test('every running cost is set in the section that the cash total links to', ()
 test('the parts of the cash and loan totals add up, and are left out with an offset rate', () => {
   const read = (text) => text.match(/\$[\d,]+/g).map((x) => Number(x.replace(/[$,]/g, '')));
   const parts = (input, t) => [...Object.values(results(compute(input), t)).join('')
-    .matchAll(/<em>([^<]+)<\/em><small><span>([^<]+)<\/span>/g)].map((m) => [read(m[1])[0], read(m[2]), m[2]]);
+    .matchAll(/<em>([^<]+)<\/em><small>(<span class="parts">.*?)<\/small>/g)].map((m) => [read(m[1])[0], read(m[2]), m[2]]);
   for (const t of [en, zh]) {
     for (const input of [{}, { price: 62918 }, { price: 62918, loanFee: 10, deposit: 5000, years: 3 }, { loanRate: 0 }]) {
       const rows = parts(input, t);
