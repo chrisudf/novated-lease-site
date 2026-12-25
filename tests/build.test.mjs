@@ -295,6 +295,28 @@ test('the worked saving adds up to the headline, and to the loan figure beside i
   }
 });
 
+test('the answer about a cheap car loan holds for both kinds of car', () => {
+  const ahead = (carType, loanRate) => {
+    const { totals } = compute({ carType, loanRate });
+    return totals.loan - totals.novated;
+  };
+  // The words say that the electric lease wins even against a free loan, and that the petrol one loses.
+  assert.ok(ahead('ev', 0) > 0);
+  assert.ok(ahead('petrol', 1.2) < 0);
+  for (const [t, html] of [[en, pages['index.html']], [zh, pages['zh/index.html']]]) {
+    const { q } = t.faq.items[1];
+    const answer = html.split(`<summary>${q}</summary><p>`)[1].split('</p>')[0];
+    for (const n of [ahead('ev', 1.2), ahead('ev', 0), -ahead('petrol', 1.2)]) {
+      assert.ok(answer.includes(`$${Math.round(n).toLocaleString('en-AU')}`), `${t.code}: ${n}`);
+    }
+    // The break-even rate is rounded to a tenth, so the lease loses just below it and wins just above.
+    const even = Number(answer.match(/(?:above about|高于约) ([\d.]+)%/)[1]);
+    assert.ok(ahead('petrol', even - 0.06) < 0 && ahead('petrol', even + 0.06) > 0, `${t.code}: ${even}`);
+    // The way to the field is given by the names on the page.
+    for (const name of [t.calc.comparison.loan, t.ui.lite.assume]) assert.ok(answer.includes(name), name);
+  }
+});
+
 test('the petrol example adds up', () => {
   for (const html of Object.values(pages)) {
     const part = html.slice(html.indexOf('id="fbt"'), html.indexOf('class="plain dates"'));
