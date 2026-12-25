@@ -442,7 +442,15 @@ test('the interest on the car loan is one figure wherever it is shown', () => {
       assert.equal(amounts(out.payment).at(-1), strip(out, en.out.totals.interest), `${price} over ${years}`);
       const fees = results(compute({ price, years, loanFee: 10 }), en);
       assert.equal(amounts(fees.payment).at(-1) + 120 * years, strip(fees, en.out.totals.interestFees), `${price} over ${years} with fees`);
+      // Cents in the fee must not turn into interest on a loan that has none.
+      assert.equal(amounts(results(compute({ price, years, loanRate: 0, loanFee: 7.35 }), en).payment).at(-1), 0);
     }
+  }
+  // Three totals that end in 50 cents: with no interest, a loan costs what cash does.
+  for (const price of [71000, 106000, 115000]) {
+    const r = compute({ price, years: 3, loanRate: 0 });
+    assert.equal(r.totals.loan, r.totals.cash);
+    assert.ok(results(r, en).totals.includes(`${en.out.totals.interest} <strong>+ $0</strong>`), `${price}`);
   }
   for (const [name, t] of [['index.html', en], ['zh/index.html', zh]]) {
     const shown = strip(results(compute({}), t), t.out.totals.interest).toLocaleString('en-AU');

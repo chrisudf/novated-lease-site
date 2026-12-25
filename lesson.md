@@ -96,6 +96,9 @@
 - **Cause**: the breakdown takes the gap between two rounded totals, so that its parts add up. The
   text rounded the interest by itself.
 - **Fix**: `loanExtra` in `src/view.mjs` gives the figure to both.
+- **Found on the way**: on a 0% loan the instalments add up to a hair less than the price. When the
+  cash total ended in 50 cents, as three in ten ordinary ones do, that could show as −$1 of interest.
+  `tidy` in `src/calc.mjs` clears it.
 - **Lesson**: when a total gets a breakdown, look for the other places that print one of its parts,
   and have them read the same number.
 - Covered by: `the interest on the car loan is one figure wherever it is shown`.

@@ -50,11 +50,12 @@ export function bars(rows, full) {
   }).join('')}</ul>`;
 }
 
-// The interest on the car loan, with any monthly fees, as the page shows it: the gap between the
-// rounded loan and cash totals. Rounded by itself it can be a dollar away from those two.
-export function loanExtra(r) {
+// What the car loan adds to the cash total, as the page shows it: the gap between the two totals
+// after rounding. Rounded by itself it can be a dollar away. This is the interest and any monthly
+// fees, or the interest alone when that is passed in.
+export function loanExtra(r, charges = r.loanCharges) {
   const cash = r.input.price + r.runningRetail * r.input.years;
-  return Math.round(cash + r.loanCharges) - Math.round(cash);
+  return Math.round(cash + charges) - Math.round(cash);
 }
 
 export function payslip(r, t) {
@@ -466,7 +467,7 @@ export function results(r, t) {
     ownership: keepPanel(r, t),
     curve: offsetChart(r, t),
     impact: impact(r, t),
-    payment: fill(d.repayment, { pay: money(r.loanInstalment), fee: money(r.input.loanFee), interest: money(loanExtra(r) - Math.round(r.input.loanFee * r.input.years * 12)) }),
+    payment: fill(d.repayment, { pay: money(r.loanInstalment), fee: money(r.input.loanFee), interest: money(loanExtra(r, r.loanInterest)) }),
     power: fill(d.powerOutput, { budget: money(r.energy), real: money(r.actual), gap: signed(r.chargeGap) }),
     checks: checkPanel(r, t, checks),
     interest: rateImpact(r, t),
