@@ -214,6 +214,25 @@ function compareTable(t, say) {
 <tbody role="rowgroup">${c.rows.map((x) => `<tr role="row"><th scope="row" role="rowheader">${x.name}</th>${ways.map((w) => `<td role="cell" data-way="${c[w]}">${say(x[w])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
+// A reader asked about a 1.2% loan against a lease at the median rate. It stands for any cheap one.
+const LOW_LOAN = 1.2;
+// How far the lease on the example car ends up ahead of a loan at this rate.
+const aheadOfLoan = (carType, loanRate) => {
+  const { totals } = compute({ carType, loanRate });
+  return totals.loan - totals.novated;
+};
+
+// The car loan rate at which the loan and the lease on the example car cost the same.
+function evenLoanRate(carType) {
+  let [low, high] = RANGES.loanRate;
+  for (let n = 0; n < 26; n++) {
+    const mid = (low + high) / 2;
+    if (aheadOfLoan(carType, mid) < 0) low = mid;
+    else high = mid;
+  }
+  return low.toFixed(1);
+}
+
 export function page(t, { root, otherHref }) {
   const r = compute({});
   const out = results(r, t);
@@ -246,6 +265,11 @@ export function page(t, { root, otherHref }) {
     loanInterest: money(loanExtra(r)),
     aheadLoan: money(r.totals.loan - r.totals.novated),
     petrolBehind: money(petrol.totals.novated - petrol.totals.cash),
+    lowLoan: LOW_LOAN,
+    evAheadLow: money(aheadOfLoan('ev', LOW_LOAN)),
+    evAheadFree: money(aheadOfLoan('ev', 0)),
+    petrolBehindLow: money(-aheadOfLoan('petrol', LOW_LOAN)),
+    petrolEven: evenLoanRate('petrol'),
     point: money(compute({ rate: r.input.rate + 1 }).rentals - r.rentals),
     super: money(r.superLost),
     rate: LIMITS.middle,
@@ -445,8 +469,8 @@ ${SYMBOLS}
   <div class="split">
     <div class="head"><h2>${faq.h2}</h2></div>
     <div>
-      ${questions(faq.items.slice(0, 4))}
-      <details class="learn-more"><summary>${lite.moreQuestions}</summary>${questions(faq.items.slice(4))}</details>
+      ${questions(faq.items.slice(0, 5))}
+      <details class="learn-more"><summary>${lite.moreQuestions}</summary>${questions(faq.items.slice(5))}</details>
     </div>
   </div>
 </section>
