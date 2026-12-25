@@ -4,7 +4,7 @@ import { TERM_QUOTES, LCT_FUEL_EFFICIENT } from './rules.mjs';
 import { compute, NEAR_LIMIT, withDefaults } from './calc.mjs';
 import { accept, fromLink, fromQuery } from './fields.mjs';
 import { invalidFields, market } from './decisions.mjs';
-import { fill, count, results, money } from './view.mjs';
+import { fill, count, results, money, unrated } from './view.mjs';
 
 const $ = (id) => document.getElementById(id);
 const t = JSON.parse($('text').textContent);
@@ -127,7 +127,7 @@ function draw() {
   const invalid = [...form.querySelectorAll('[aria-invalid=true]')].find(el => !el.closest('[hidden]'));
   if (invalid) reveal(invalid);
   const message = invalid && (invalid.dataset.cross ? t.ui.road : t.ui.invalid + ' · ' + invalid.labels[0].textContent);
-  const out = invalid ? { mini: message, notices: `<p class="bad">${message}</p>` } : results(compute(changed), t);
+  const out = invalid ? { mini: message, notices: `<p class="bad">${message}</p>`, rated: unrated(t) } : results(compute(changed), t);
   $('copy-link').disabled = $('print').disabled = !out.lead || wrong($('targetRate'));
   $('store-plan').disabled = plans.length >= 3 || $('print').disabled;
   if (out.lead) $('targetRate').placeholder = String(market({input:i, baseValue:i.price-i.onRoad}).middle);

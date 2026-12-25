@@ -88,3 +88,28 @@
 - **Lesson**: a source is there for its method as well as its numbers. Read how it gets the figure
   before linking to it.
 - Covered by: `ending a lease early is shown at its full price, and at the least it can come to`.
+
+## 10. A figure shown in two places is rounded in one
+
+- **Symptom**: the interest on the same car loan was $12,290 in the breakdown and $12,291 in the text
+  below it.
+- **Cause**: the breakdown takes the gap between two rounded totals, so that its parts add up. The
+  text rounded the interest by itself.
+- **Fix**: `loanExtra` in `src/view.mjs` gives the figure to both.
+- **Found on the way**: on a 0% loan the instalments add up to a hair less than the price. When the
+  cash total ended in 50 cents, as three in ten ordinary ones do, that could show as −$1 of interest.
+  `tidy` in `src/calc.mjs` clears it.
+- **Lesson**: when a total gets a breakdown, look for the other places that print one of its parts,
+  and have them read the same number.
+- Covered by: `the interest on the car loan is one figure wherever it is shown`.
+
+## 11. A font can hold a sign that has no width
+
+- **Symptom**: the dot in "Novated lease · Lowest" touched the word after it, in both languages.
+- **Cause**: the middle dot in the Overpass file is drawn but takes up no room. The browser finds it
+  there, so it doesn't look in another font.
+- **Fix**: `unicode-range` leaves that sign out, and a second face takes it from the device.
+- **Lesson**: after adding or changing a font file, measure every sign the pages use, not only
+  letters and digits. `measureText` on a canvas does it.
+- Covered by: `the middle dot does not come from the font, where it has no width`. The test reads the
+  style sheet; the width itself only shows in a browser.

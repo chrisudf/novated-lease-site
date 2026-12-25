@@ -233,7 +233,8 @@ test('the rate in a quote is also said where the quote was typed', () => {
   const rated = (input, t) => results(compute({ hasQuote: true, ...input }), t).rated;
   for (const t of [en, zh]) {
     assert.equal(results(compute({}), t).rated, '');
-    assert.equal(rated({}, t), '');
+    // The box is there before the rate is, so that the fields under it do not jump.
+    assert.ok(rated({}, t).includes(t.ui.rateHere) && !rated({}, t).includes('class="bad"'));
     assert.equal(rated({ quotePayment: 446.35 }, t), t.out.quote.title.replace('{rate}', '9.7'));
     assert.ok(rated({ quotePayment: 1000, quoteResidual: 100 }, t).includes('class="bad"'));
     // The price typed where the residual goes.
@@ -391,17 +392,111 @@ test('every running cost is set in the section that the cash and loan totals lin
   }
 });
 
-test('the parts of the cash and loan totals add up, and are left out with an offset rate', () => {
-  const read = (text) => text.match(/\$[\d,]+/g).map((x) => Number(x.replace(/[$,]/g, '')));
+test('the parts of all three totals add up, and are left out with an offset rate', () => {
+  const read = (text) => [...text.matchAll(/(− )?\$([\d,]+)/g)].map((m) => (m[1] ? -1 : 1) * Number(m[2].replace(/,/g, '')));
   const parts = (input, t) => [...Object.values(results(compute(input), t)).join('')
     .matchAll(/<em>([^<]+)<\/em><small>(<span class="parts">.*?)<\/small>/g)].map((m) => [read(m[1])[0], read(m[2]), m[2]]);
   for (const t of [en, zh]) {
-    for (const input of [{}, { price: 62918 }, { price: 62918, loanFee: 10, deposit: 5000, years: 3 }, { loanRate: 0 }]) {
+    for (const input of [{}, { price: 62918 }, { price: 62918, loanFee: 10, deposit: 5000, years: 3 }, { loanRate: 0 },
+      { carType: 'petrol', years: 1 }, { superOnReduced: true }, { charging: 'actual', actualEnergy: 300 }]) {
       const rows = parts(input, t);
-      assert.deepEqual(rows.map((x) => x[1].length).sort(), [2, 3], JSON.stringify(input));
+      const more = input.superOnReduced || input.charging ? 1 : 0;
+      assert.deepEqual(rows.map((x) => x[1].length).sort(), more ? [2, 3, 3] : [2, 2, 3], JSON.stringify(input));
       for (const [total, amounts] of rows) assert.equal(amounts.reduce((a, b) => a + b), total, JSON.stringify(input));
       assert.equal(rows.some((x) => x[2].includes(t.out.totals.interestFees)), Boolean(input.loanFee));
     }
     assert.equal(parts({ earnRate: 6 }, t).length, 0);
   }
+});
+
+test('the lease total is pay plus the residual, and names anything else that is in it', () => {
+  for (const t of [en, zh]) {
+    const { charging, residual } = t.out.totals;
+    const [pay, payHelp] = [t.out.totals.pay, t.out.totals.payHelp].map((x) => fill(x, { years: 5 }));
+    const { super: lost, surcharge } = t.out.parts;
+    const others = (input) => {
+      const out = results(compute(input), t);
+      const row = out.totals.split(t.out.totals.novated)[1].match(/<small><span class="parts">(.*?)<\/span> <\/small>/)[1];
+      const labels = [...row.matchAll(/<span>(.*?) <strong>/g)].map((m) => m[1]);
+      // The last part is the residual that the top of the results shows.
+      assert.ok(out.lead.includes(row.match(/\+ (\$[\d,]+)<\/strong><\/span>$/)[1]), JSON.stringify(input));
+      return [labels, row];
+    };
+    assert.deepEqual(others({})[0], [pay, residual]);
+    assert.ok(others({})[1].includes('$55,288'));
+    // A study loan is paid off more slowly with a lease, so the drop in pay on a payslip is smaller.
+    assert.deepEqual(others({ help: true })[0], [payHelp, residual]);
+    assert.deepEqual(others({ years: 2 })[0], [fill(t.out.totals.pay, { years: 2 }), residual]);
+    assert.deepEqual(others({ superOnReduced: true })[0], [pay, lost, residual]);
+    assert.deepEqual(others({ salary: 110000, hospitalCover: false })[0], [pay, surcharge, residual]);
+    const [labels, row] = others({ charging: 'actual', actualEnergy: 300 });
+    assert.deepEqual(labels, [pay, charging, residual]);
+    assert.match(row, /<strong>− \$2,60[23]<\/strong>/);
+  }
+});
+
+test('the interest on the car loan is one figure wherever it is shown', () => {
+  const amounts = (text) => text.match(/\$[\d,]+/g).map((x) => Number(x.replace(/[$,]/g, '')));
+  const strip = (out, label) => amounts(out.totals.split(`${label} <strong>`)[1])[0];
+  for (let price = 20000; price <= 120000; price += 2500) {
+    for (const years of [1, 2, 3, 4, 5]) {
+      const out = results(compute({ price, years }), en);
+      assert.equal(amounts(out.payment).at(-1), strip(out, en.out.totals.interest), `${price} over ${years}`);
+      const fees = results(compute({ price, years, loanFee: 10 }), en);
+      assert.equal(amounts(fees.payment).at(-1) + 120 * years, strip(fees, en.out.totals.interestFees), `${price} over ${years} with fees`);
+      // Cents in the fee must not turn into interest on a loan that has none.
+      assert.equal(amounts(results(compute({ price, years, loanRate: 0, loanFee: 7.35 }), en).payment).at(-1), 0);
+    }
+  }
+  // Three totals that end in 50 cents: with no interest, a loan costs what cash does.
+  for (const price of [71000, 106000, 115000]) {
+    const r = compute({ price, years: 3, loanRate: 0 });
+    assert.equal(r.totals.loan, r.totals.cash);
+    assert.ok(results(r, en).totals.includes(`${en.out.totals.interest} <strong>+ $0</strong>`), `${price}`);
+  }
+  for (const [name, t] of [['index.html', en], ['zh/index.html', zh]]) {
+    const shown = strip(results(compute({}), t), t.out.totals.interest).toLocaleString('en-AU');
+    const [before, after] = t.worth.points[1].text.split('{loanInterest}').map((x) => x.slice(0, 40).split('{')[0]);
+    assert.ok(pages[name].includes(`$${shown}${after}`), `${name}: ${before}`);
+  }
+});
+
+test('the rate card says what each median is, and leaves out the second when few cars are close', () => {
+  for (const t of [en, zh]) {
+    const near = (input) => results(compute(input), t).nearby;
+    const all = (years, rate) => fill(t.ui.lite.termMedian, { years, rate });
+    const close = (rate) => fill(t.ui.lite.median, { rate });
+    assert.equal(near({}), `<span>${all(5, 9.6)}</span><a href="#market">${close(9.3)}</a>`);
+    assert.equal(near({ years: 3 }), `<span>${all(3, 10.1)}</span><a href="#market">${close(10.9)}</a>`);
+    // The two stay as they are when the visitor types a rate.
+    assert.equal(near({ rate: 7, rateMode: 'manual' }), near({}));
+    assert.equal(near({ price: 150000 }), `<a href="#market">${all(5, 9.6)}</a>`);
+  }
+});
+
+test('no two sections of a page share a heading', () => {
+  for (const [name, html] of Object.entries(pages)) {
+    const titles = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    assert.deepEqual(titles.filter((x, n) => titles.indexOf(x) !== n), [], name);
+  }
+});
+
+test('what happens to the figures a visitor types is said in the open, not in a folded panel', () => {
+  for (const [name, t] of [['index.html', en], ['zh/index.html', zh]]) {
+    const parts = pages[name].split(t.calc.privacy);
+    assert.equal(parts.length, 2, name);
+    assert.equal(parts[0].split('<details').length, parts[0].split('</details>').length, name);
+  }
+});
+
+test('the middle dot does not come from the font, where it has no width', async () => {
+  const faces = [...(await read('style.css')).matchAll(/@font-face \{[^}]+\}/g)].map((m) => m[0]);
+  const covers = (face, code) => face.match(/unicode-range: ([^;]+)/)[1].split(', ').some((range) => {
+    const [from, to = from] = range.slice(2).split('-').map((x) => parseInt(x, 16));
+    return code >= from && code <= to;
+  });
+  assert.deepEqual(faces.map((face) => covers(face, 0xb7)), [false, true]);
+  for (const code of [0xb6, 0xb8]) assert.ok(covers(faces[0], code));
+  // A browser joins the two into one font only when the name and the weights are the same.
+  assert.equal(new Set(faces.map((face) => face.match(/font-family:[^;]+;\s*font-weight:[^;]+/)[0])).size, 1);
 });

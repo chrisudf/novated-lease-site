@@ -255,7 +255,10 @@ export function compute(input, { scenarioRate } = {}) {
   const leaseInterest = rentals + residual - financed;
   // Same principal, residual and payment schedule, changing only the nominal rate.
   const rateDifference = rentals - leasePayment(financed, residual, months, TERM_QUOTES[i.years].middle, deferred, lag) * payments;
-  const loanInterest = loanInstalment * i.loanPeriods * i.years - (i.price - i.deposit);
+  // The instalments can add up to a hair less than the price on a loan with no interest. On a total
+  // that ends in 50 cents that would show as a dollar.
+  const tidy = (x) => Math.round(x * 1e6) / 1e6;
+  const loanInterest = tidy(loanInstalment * i.loanPeriods * i.years - (i.price - i.deposit));
   const loanCharges = loanInterest + i.loanFee * months;
   const breakdown = {
     taxSaved,
@@ -303,7 +306,7 @@ export function compute(input, { scenarioRate } = {}) {
     payslip,
     taxTime: { help: helpAfter - helpWithheld, surcharge: surchargeExtra, total: afterTaxTime },
     helpExtra: helpAfter - helpBefore,
-    totals: { novated, loan, cash },
+    totals: { novated, loan: tidy(loan), cash },
     loanMonthly, loanInterest,
     savedAYear: { vsLoan: (loan - novated) / i.years, vsCash: (cash - novated) / i.years },
     breakdown,

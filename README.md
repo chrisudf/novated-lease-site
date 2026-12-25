@@ -39,10 +39,11 @@ break-even lease rate and the detailed comparison together. Old saved plans and 
 links with no comparison field keep the original loan comparison.
 
 The five primary inputs are vehicle type, drive-away price, salary, term and lease rate.
-By term uses the term-wide median. The nearby link opens a separate price-matched
-benchmark. The assumptions and calculation details use native disclosure panels.
-Closing them preserves edits. Reset returns to the initial estimate without deleting
-saved scenarios. Printing expands the calculator details temporarily.
+By term uses the term-wide median. The card names that median and, under it, the one for
+similar car prices, which links to a separate benchmark. The assumptions and calculation
+details use native disclosure panels. Closing them preserves edits. Reset returns to the
+initial estimate without deleting saved scenarios. Printing expands the calculator details
+temporarily.
 
 ## How the calculator compares
 
@@ -172,8 +173,9 @@ is normally $660.
 - "Copy a link" puts the changed numbers after the `#`, which browsers don't send to the server.
 
 Nothing is loaded from another site. The font, Overpass, is in `src/fonts/` under the SIL Open Font
-License, which is the file next to it. It is the Latin part only, in one file for every weight; a
-test fails if the pages start to fetch anything from elsewhere.
+License, which is the file next to it. It is the Latin part only, in one file for every weight. Its
+middle dot has no width, so the style sheet takes that one sign from the visitor's device. A test
+fails if the pages start to fetch anything from elsewhere.
 
 ## When the rules change
 
