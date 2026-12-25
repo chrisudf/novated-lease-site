@@ -50,6 +50,13 @@ export function bars(rows, full) {
   }).join('')}</ul>`;
 }
 
+// The interest on the car loan, with any monthly fees, as the page shows it: the gap between the
+// rounded loan and cash totals. Rounded by itself it can be a dollar away from those two.
+export function loanExtra(r) {
+  const cash = r.input.price + r.runningRetail * r.input.years;
+  return Math.round(cash + r.loanCharges) - Math.round(cash);
+}
+
 export function payslip(r, t) {
   const p = payLines(r);
   const s = t.out.slip;
@@ -107,6 +114,15 @@ function projection(r, t) {
     <p>${totals}</p><p class="note">${u.projection}</p>`;
 }
 
+// The two medians beside the rate. The first fills the box unless the visitor types a rate. The
+// second takes only the quotes for cars at a similar price, and is left out when there are too few.
+function medians(r, t, sample) {
+  const { years } = r.input;
+  const all = fill(t.ui.lite.termMedian, { years, rate: TERM_QUOTES[years].middle });
+  return sample.width ? `<span>${all}</span><a href="#market">${fill(t.ui.lite.median, { rate: sample.middle })}</a>`
+    : `<a href="#market">${all}</a>`;
+}
+
 // The rate behind the visitor's own quote, and where it sits among the quotes in the survey.
 function quote(r, t, per) {
   const o = t.out.quote;
@@ -129,7 +145,9 @@ function quote(r, t, per) {
 }
 
 // Show the rate beside the quote inputs as well. On a phone
-// the results are a long way below.
+// the results are a long way below. Until there is a rate the box says so and is as tall as the
+// title it will hold, because the fields under it would jump if it only appeared with the result.
+export const unrated = (t) => `<span class="wait" data-title="${fill(t.out.quote.title, { rate: 12.34 })}"><span>${t.ui.rateHere}</span></span>`;
 function rated(r, t, per) {
   const o = t.out.quote;
   const bad = (text) => `<span class="bad">${fill(text, { ...LIMITS, per, rate: r.input.rate })}</span>`;
@@ -139,7 +157,7 @@ function rated(r, t, per) {
   if (r.flags.quoteOdd) return bad(o.odd);
   if (r.flags.highResidual) return bad(t.out.notices.highResidual);
   if (r.flags.lowResidual) return bad(t.out.notices.lowResidual);
-  return r.quote ? fill(o.title, { rate: +r.input.rate.toFixed(2) }) : '';
+  return r.quote ? fill(o.title, { rate: +r.input.rate.toFixed(2) }) : unrated(t);
 }
 
 function notices(r, t) {
@@ -201,14 +219,28 @@ function parts(r, t) {
   return [fill(title, { amount: money(Math.abs(total)) }), `${bars(rows)}<p class="note">${cash ? t.ui.cashNote : fill(p.note, { loanRate: r.input.loanRate })}</p>`];
 }
 
+// What the lease takes over the whole term. Study loan repayments move with taxable pay as well, but
+// they clear the visitor's own debt and are not a cost, so the label says they are left out.
+function leaseParts(r, t) {
+  const { years, help, superOnReduced } = r.input;
+  const o = t.out.totals;
+  const residual = Math.round(r.residualWithGst);
+  const yearly = { pay: r.preTax - r.taxSaved + r.postTax, charging: r.chargeGap, super: superOnReduced ? r.superLost : 0 };
+  yearly.surcharge = r.novatedYearly - yearly.pay - yearly.charging - yearly.super;
+  const term = Object.fromEntries(Object.entries(yearly).map(([k, v]) => [k, v * years]));
+  const labels = { pay: help ? o.payHelp : o.pay, charging: o.charging, super: t.out.parts.super, surcharge: t.out.parts.surcharge };
+  const taken = Object.entries(roundTogether(term, Math.round(r.totals.novated) - residual));
+  return [...taken.filter(([, v]) => v).map(([k, v]) => [labels[k], v]), [o.residual, residual]];
+}
+
 function totals(r, t) {
   const o = t.out.totals;
   const rows = ['novated', 'loan', 'cash'].map((k) => ({
     label: fill(o[k], { loanRate: r.input.loanRate }), value: r.totals[k], kind: k === 'novated' ? 'plus' : 'other',
   }));
-  // Nobody expects a cash price to include years of running costs, so the parts of the cash and loan totals are spelled out.
+  // Nobody expects a cash price to include years of running costs, so the parts of each total are spelled out.
   // With an offset rate the total is a value at one date, and these would not add up to it.
-  const [, loan, cash] = rows;
+  const [lease, loan, cash] = rows;
   rows.sort((a, b) => a.value - b.value);
   rows.forEach((x, n) => {
     x.kind = n ? 'other' : 'best';
@@ -216,10 +248,12 @@ function totals(r, t) {
   });
   const price = [o.price, Math.round(r.input.price)];
   const running = [o.running, Math.round(cash.value) - price[1]];
-  const interest = [r.input.loanFee ? o.interestFees : o.interest, Math.round(loan.value) - Math.round(cash.value)];
+  const interest = [r.input.loanFee ? o.interestFees : o.interest, loanExtra(r)];
+  const sign = (value, n) => (n ? (value < 0 ? '− ' : '+ ') : '') + money(n ? Math.abs(value) : value);
   const parts = (...items) => (r.input.earnRate ? '' : `<span class="parts">${items.map(([label, value], n) =>
-    `<span>${label} <strong>${n ? '+ ' : ''}${money(value)}</strong></span>`).join(' ')}</span> `);
+    `<span>${label} <strong>${sign(value, n)}</strong></span>`).join(' ')}</span> `);
   const link = `<a href="#vehicle-settings">${o.setRunning}</a>`;
+  lease.note = parts(...leaseParts(r, t));
   cash.note = parts(price, running) + link;
   loan.note = parts(price, interest, running) + link;
   const note = r.input.earnRate && r.input.valuation === 'future' ? fill(t.ui.d.futureNote, {rate:r.input.earnRate})
@@ -425,14 +459,14 @@ export function results(r, t) {
   const flip = checks.some(x => !x.unaffordable && x.flips.length);
   const out = {
     threshold: `<span>${selected === 'cash' ? lite.thresholdCash : lite.thresholdLoan}</span><strong>${thresholds[selected]}</strong>`,
-    warning: flip ? `${lite.flip} · <a href="#r-checks">${lite.policyLink}</a>` : '',
-    nearby: fill(sample.width ? lite.median : lite.termMedian, { rate: sample.middle }),
+    warning: flip ? `${lite.flip}&nbsp;· <a href="#r-checks">${lite.policyLink}</a>` : '',
+    nearby: medians(r, t, sample),
     bench: benchmark(r, t, sample),
     negotiation: negotiation(r, t, sample, thresholds),
     ownership: keepPanel(r, t),
     curve: offsetChart(r, t),
     impact: impact(r, t),
-    payment: fill(d.repayment, { pay: money(r.loanInstalment), fee: money(r.input.loanFee), interest: money(r.loanInterest) }),
+    payment: fill(d.repayment, { pay: money(r.loanInstalment), fee: money(r.input.loanFee), interest: money(loanExtra(r) - Math.round(r.input.loanFee * r.input.years * 12)) }),
     power: fill(d.powerOutput, { budget: money(r.energy), real: money(r.actual), gap: signed(r.chargeGap) }),
     checks: checkPanel(r, t, checks),
     interest: rateImpact(r, t),

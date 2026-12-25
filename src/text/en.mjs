@@ -20,7 +20,7 @@ export default {
   },
 
   how: {
-    h2: 'How a novated lease works',
+    h2: 'What a novated lease is',
     intro: 'It is a car lease that your employer agrees to pay for you. “Novated” means an obligation has passed from one party to another: here, the lease payments pass from you to your employer, for as long as you work there.',
     parties: [
       { name: 'You', text: 'Choose a car, sign the lease and agree to take part of your salary as a car instead of cash.', gives: 'part of your salary' },
@@ -142,15 +142,15 @@ export default {
     lite: {
       rateInfo: 'View the source of the lease rate',
       rateStat: '{term} · Median of {n} quotes: {rate}%',
-      rateCaution: '“By term” groups quotes by duration. Similar quotes also filter by car price. Samples differ, so a longer term can have a higher rate. For reference only. Use your actual quote.',
+      rateCaution: '“By term” uses the median of all quotes for that term. “Similar car prices” looks only at those for cars at a similar price, so there are fewer. A longer term can have a higher rate. For reference only. Use your actual quote.',
       rateDate: 'Dec 2026 · 833 quotes',
       assume: "Adjust assumptions",
       details: "Calculation details",
       moreRate: "Rates for this term",
       custom: "Customised",
       car: "Car and running costs",
-      median: "Similar quotes · median {rate}%",
-      termMedian: "Term median {rate}%",
+      median: "Similar car prices: {rate}%",
+      termMedian: "{years}-year quotes: median {rate}%",
       thresholdCash: "Break-even lease rate vs cash",
       thresholdLoan: "Break-even lease rate vs loan",
       flip: "Super or GST policy could change the result",
@@ -278,6 +278,7 @@ export default {
       chartNote: "Net result includes lost super.",
     },
     offsetHint: 'If paying cash would use your offset balance, try your mortgage rate. Choose 0% for undiscounted totals.',
+    rateHere: 'The estimated rate will show here',
     rateHint: 'Based on {n} quotes for {term} · novatedlease.guide, Dec 2026',
     auto: 'Uses the median for each term. Typing a rate switches to manual.',
     manual: 'Your rate stays fixed when you change the term.',
@@ -490,6 +491,7 @@ export default {
       title: 'Total cost over {years}, with the car yours at the end',
       novated: 'Novated lease', loan: 'Car loan at {loanRate}%', cash: 'Paying cash',
       price: 'Drive-away', interest: 'Interest', interestFees: 'Interest and fees', running: 'Running costs', setRunning: 'Edit running costs',
+      pay: 'Drop in pay', payHelp: 'Drop in pay, study loan aside', charging: 'Charging difference', residual: 'Residual',
       note: 'The lease includes the residual. What your cash could have earned elsewhere is not counted. To include it, enter an offset rate under “Compare how you pay”.',
       noteEarn: 'The lease includes the residual. Each total is in today’s money: what you would have to set aside now, earning {earnRate}% a year, to meet the payments as they fall due.',
     },

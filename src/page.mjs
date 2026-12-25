@@ -4,7 +4,7 @@ import { compute, payLines, roundTogether, statutoryRate, withDefaults } from '.
 import { CHOICES, RANGES } from './fields.mjs';
 import { CHECKED, DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR, TERM_QUOTES } from './rules.mjs';
 import en from './text/en.mjs';
-import { LIMITS, bars, count, fill, money, results, signed } from './view.mjs';
+import { LIMITS, bars, count, fill, loanExtra, money, results, signed } from './view.mjs';
 
 const SYMBOLS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#113556"/>
@@ -92,7 +92,7 @@ ${choice('years')}
 <div id="lease-rate">
   ${choice('rateMode')}
   ${amount('rate')}
-  <a class="nearby" href="#market" id="r-nearby">${initial.nearby}</a>
+  <div class="nearby" id="r-nearby">${initial.nearby}</div>
 </div>
 <div class="quoted" id="quote-fields" hidden>
   <p class="rated" id="r-rated"></p>
@@ -156,8 +156,8 @@ ${hint('start', c.start.hint)}<small class="error" id="start-error" role="alert"
 ${options('tax-settings', d.detailsGST, `<small>${d.gstHelp}</small>${amount('ctp')}${pair('regoGST','ctpGST')}${amount('insuranceGST')}`)}
 ${group('you', tick('family') + amount('partner') + amount('children'))}
 </details>
-<p class="foot"><small>${c.privacy}</small></p>
 </div></details>
+<p class="foot"><small>${c.privacy}</small></p>
 </form>`;
 }
 
@@ -243,7 +243,7 @@ export function page(t, { root, otherHref }) {
     evPreTax: money(r.preTax),
     term: count(t.years, r.input.years),
     leaseRate: r.input.rate,
-    loanInterest: money(r.loanInterest),
+    loanInterest: money(loanExtra(r)),
     aheadLoan: money(r.totals.loan - r.totals.novated),
     petrolBehind: money(petrol.totals.novated - petrol.totals.cash),
     point: money(compute({ rate: r.input.rate + 1 }).rentals - r.rentals),
