@@ -229,7 +229,7 @@ function leaseParts(r, t) {
   const yearly = { pay: r.preTax - r.taxSaved + r.postTax, charging: r.chargeGap, super: superOnReduced ? r.superLost : 0 };
   yearly.surcharge = r.novatedYearly - yearly.pay - yearly.charging - yearly.super;
   const term = Object.fromEntries(Object.entries(yearly).map(([k, v]) => [k, v * years]));
-  const labels = { pay: help ? o.payHelp : o.pay, charging: o.charging, super: t.out.parts.super, surcharge: t.out.parts.surcharge };
+  const labels = { pay: fill(help ? o.payHelp : o.pay, { years }), charging: o.charging, super: t.out.parts.super, surcharge: t.out.parts.surcharge };
   const taken = Object.entries(roundTogether(term, Math.round(r.totals.novated) - residual));
   return [...taken.filter(([, v]) => v).map(([k, v]) => [labels[k], v]), [o.residual, residual]];
 }

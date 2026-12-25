@@ -411,7 +411,8 @@ test('the parts of all three totals add up, and are left out with an offset rate
 
 test('the lease total is pay plus the residual, and names anything else that is in it', () => {
   for (const t of [en, zh]) {
-    const { pay, payHelp, charging, residual } = t.out.totals;
+    const { charging, residual } = t.out.totals;
+    const [pay, payHelp] = [t.out.totals.pay, t.out.totals.payHelp].map((x) => fill(x, { years: 5 }));
     const { super: lost, surcharge } = t.out.parts;
     const others = (input) => {
       const out = results(compute(input), t);
@@ -425,6 +426,7 @@ test('the lease total is pay plus the residual, and names anything else that is 
     assert.ok(others({})[1].includes('$55,288'));
     // A study loan is paid off more slowly with a lease, so the drop in pay on a payslip is smaller.
     assert.deepEqual(others({ help: true })[0], [payHelp, residual]);
+    assert.deepEqual(others({ years: 2 })[0], [fill(t.out.totals.pay, { years: 2 }), residual]);
     assert.deepEqual(others({ superOnReduced: true })[0], [pay, lost, residual]);
     assert.deepEqual(others({ salary: 110000, hospitalCover: false })[0], [pay, surcharge, residual]);
     const [labels, row] = others({ charging: 'actual', actualEnergy: 300 });
