@@ -775,9 +775,10 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   #rate-row > .rate-title { grid-area: 1 / 1; }
   #rate-row .box { grid-area: 2 / 2; justify-self: end; }
   #rate-row .box input { height: 38px; }
-  .nearby { grid-area: 2 / 1; display: grid; justify-items: start; font-size: 14px; line-height: 1.5; font-weight: 550; color: var(--soft); }
+  /* Each median keeps to one line. There is room beside the rate, as its box is narrower than the switch above it. */
+  .nearby { grid-area: 2 / 1; display: grid; justify-items: start; font-size: 14px; line-height: 1.5; font-weight: 550; color: var(--soft); white-space: nowrap; }
   .nearby a { color: #25569a; text-decoration: none; }
-  .nearby a::after { content: " ↗"; }
+  .nearby a::after { content: "\a0↗"; }
   #assumptions { border-top: 1px solid var(--line); padding-top: 4px; }
   #custom { font-size: 12px; color: var(--soft); font-weight: 500; }
   .drawer > summary, .learn-more > summary { color: #194f9c; font-size: 15px; min-height: 45px; }
@@ -969,6 +970,8 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .skyline { right: -13%; mask-image: linear-gradient(90deg, transparent 32%, #000 53%); }
   .pair .amount label { min-height: auto; }
 }
+@media screen and (min-width: 901px) and (max-width: 1060px) { :lang(en) .nearby { font-size: 12px; } }
+@media screen and (max-width: 339px) { :lang(en) .nearby { white-space: normal; } }
 @media screen and (max-width: 370px) {
   .form-title .seg > div { gap: 10px; }
   .form-title button { font-size: 11px; }
