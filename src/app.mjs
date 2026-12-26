@@ -55,6 +55,9 @@ function fillForm(typing) {
   // Reuse the same controls, including any validation errors, instead of copying them.
   const fees = i.hasQuote ? $('quote-fees') : $('advanced-fees');
   if ($('fees').parentElement !== fees) fees.prepend($('fees'));
+  // Against a loan, its rate sits beside the result it decides.
+  const rates = i.comparison === 'loan' ? $('loan-slot') : $('rates');
+  if ($('loanRate-row').parentElement !== rates) rates.prepend($('loanRate-row'));
   const near = i.carType === 'ev' && Math.abs(i.price - i.onRoad - LCT_FUEL_EFFICIENT) <= NEAR_LIMIT;
   const roadInvalid = i.onRoad >= i.price || (wrong($('onRoad')) && !$('onRoad').dataset.cross);
   const place = near || roadInvalid ? $('threshold-costs') : $('advanced-fees');
@@ -84,6 +87,7 @@ function fillForm(typing) {
 // The error sits under the field and is part of its description. It is empty until it is needed,
 // so a screen reader says it when it appears and not before.
 const wrong = (el) => el.getAttribute('aria-invalid') === 'true';
+const refused = () => [...form.elements].filter((el) => el.id !== 'targetRate' && wrong(el)); // the car loan rate may sit outside the form
 function flag(el, bad) {
   el.setAttribute('aria-invalid', bad);
   $(`${el.name}-error`).textContent = bad ? el.dataset.range : '';
@@ -124,7 +128,7 @@ function draw() {
   for (const button of $('offset-choices').querySelectorAll('[data-offset]')) {
     button.setAttribute('aria-pressed', !wrong($('earnRate')) && Number(button.dataset.offset) === i.earnRate);
   }
-  const invalid = [...form.querySelectorAll('[aria-invalid=true]')].find(el => !el.closest('[hidden]'));
+  const invalid = refused().find(el => !el.closest('[hidden]'));
   if (invalid) reveal(invalid);
   const message = invalid && (invalid.dataset.cross ? t.ui.road : t.ui.invalid + ' · ' + invalid.labels[0].textContent);
   const out = invalid ? { mini: message, notices: `<p class="bad">${message}</p>`, rated: unrated(t) } : results(compute(changed), t);
@@ -192,7 +196,7 @@ function finish() {
   update();
 }
 
-form.addEventListener('input', ({ target: el }) => {
+function onInput({ target: el }) {
   if (el.type !== 'text') {
     settle();
     if (el.type === 'range') flag($(el.dataset.for), false); // the slider replaces what was typed
@@ -212,9 +216,12 @@ form.addEventListener('input', ({ target: el }) => {
   }
   flag(el, false);
   pause = setTimeout(() => { if (take(el)) update(el); }, 250);
-});
-form.addEventListener('focusout', ({ target: el }) => { if (el === typed) finish(); });
-form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === typed) finish(); });
+}
+for (const box of [form, $('loan-slot')]) {
+  box.addEventListener('input', onInput);
+  box.addEventListener('focusout', ({ target: el }) => { if (el === typed) finish(); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === typed) finish(); });
+}
 
 // Hover to preview the source, or activate the button to keep the link open.
 const rateInfo = $('rate-info');
@@ -309,7 +316,7 @@ form.addEventListener('reset', (e) => {
 function start(inputs) {
   clearTimeout(pause);
   typed = undefined;
-  for (const el of form.querySelectorAll('[aria-invalid=true]')) flag(el, false);
+  for (const el of refused()) flag(el, false);
   flag($('targetRate'), false);
   changed = restore(inputs);
   update();

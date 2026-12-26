@@ -313,7 +313,15 @@ test('the answer about a cheap car loan holds for both kinds of car', () => {
     const even = Number(answer.match(/(?:above about|高于约) ([\d.]+)%/)[1]);
     assert.ok(ahead('petrol', even - 0.06) < 0 && ahead('petrol', even + 0.06) > 0, `${t.code}: ${even}`);
     // The way to the field is given by the names on the page.
-    for (const name of [t.calc.comparison.loan, t.ui.lite.assume]) assert.ok(answer.includes(name), name);
+    for (const name of [t.calc.comparison.loan, t.calc.loanRate.label]) assert.ok(answer.toLowerCase().includes(name.toLowerCase()), name);
+  }
+});
+
+test('the car loan rate still belongs to the form when it moves beside the result', () => {
+  for (const html of Object.values(pages)) {
+    assert.match(html, /<input id="loanRate"[^>]* form="form"/);
+    assert.ok(html.includes('<div id="loan-slot"></div>'));
+    assert.equal(html.split('id="loanRate-row"').length, 2);
   }
 });
 

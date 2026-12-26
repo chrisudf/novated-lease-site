@@ -36,7 +36,8 @@ never mixes old and new files, and the folder can be cached for as long as the h
 
 The initial comparison is cash. Selecting Loan changes the headline, the estimated
 break-even lease rate and the detailed comparison together. Old saved plans and shared
-links with no comparison field keep the original loan comparison.
+links with no comparison field keep the original loan comparison. With Loan selected, the car loan
+rate moves from the assumptions to just under the switch. It is the same field, so it keeps its value.
 
 The five primary inputs are vehicle type, drive-away price, salary, term and lease rate.
 By term uses the term-wide median. The card names that median and, under it, the one for

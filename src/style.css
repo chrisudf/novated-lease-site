@@ -473,6 +473,18 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .ticket::after { content: ""; position: absolute; inset: auto 0 -7px; height: 14px;
     background: radial-gradient(circle,#f3f6fa 4px,transparent 4.5px) 0 0 / 16px 14px; }
   .switch { float: right; margin: -4px 0 6px 10px; }
+  /* The car loan rate, under the switch that asks for it. */
+  #loan-slot:empty { display: none; }
+  #loan-slot { float: right; clear: right; margin: 0 0 -10px 14px; }
+  #loan-slot .amount { grid-template-columns: 1fr auto; gap: 3px 8px; }
+  #loan-slot label { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  #loan-slot .box { width: 76px; padding-inline: 8px; border-color: transparent; color: var(--ink); }
+  #loan-slot .box:focus-within { outline-color: #73ead1; }
+  #loan-slot .box:has([aria-invalid=true]) { border-color: #ffbca3; }
+  #loan-slot .box input { height: 34px; font-size: 17px; text-align: right; }
+  #loan-slot #loanRate-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* still read out */
+  #loan-slot .error { width: 0; min-width: 100%; padding-bottom: 10px; font-size: 12px; color: #ffbca3; }
+  .results.blocked > .ticket:has(#loan-slot [aria-invalid=true]) { display: block; }
   .headline h3 { font-size: 17px; line-height: 1.55; font-weight: 600; }
   .headline span, .metrics { color: #d4e6f9; font-size: 14px; }
   .saving { color: #8df1d2; }
@@ -533,6 +545,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .ticket { padding-top: 19px; }
   .switch span { min-width: 48px; padding-inline: 7px; font-size: 13px; }
   .headline strong { font-size: 38px; clear: both; }
+  #loan-slot:not(:empty) + #r-lead strong { clear: none; }
   .metrics b { font-size: 18px; }
   .metrics > div + div { padding-left: 10px; }
   .metrics { gap: 9px; font-size: 13px; }
@@ -632,7 +645,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 /* On paper: the visitor's numbers as a short list, what they come to, and the note at the foot. */
 @media print {
   @page { margin: 14mm; }
-  .form-title, .switch, #offset, .benchmarks { display: none; }
+  .form-title, .switch, #loan-slot, #offset, .benchmarks { display: none; }
   #r-interest span { margin-left: 1em; }
   #ev-fields, #history, .pair { display: block; }
   .headline strong { font-size: 25pt; }

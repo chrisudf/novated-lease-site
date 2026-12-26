@@ -74,7 +74,7 @@ function form(t) {
     </div>`;
     const text = name === 'rate' ? fill(t.ui.rateHint, { term: count(t.years, i.years), n: sample.count })
       : name === 'energy' ? energyHint(t)[i.carType] : c[name].hint && fill(c[name].hint, { ...LIMITS, per: t.per[i.payPeriods] });
-    return `<div class="amount" id="${name}-row">${heading}<span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}" ${described(name, text)} data-range="${fill(['quoteCount', 'children'].includes(name) ? c.rangeWhole : c.range, { min: show(min), max: show(max) })}">${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${name === 'rate' ? '' : hint(name, text)}<small class="error" id="${name}-error" role="alert"></small></div>`;
+    return `<div class="amount" id="${name}-row">${heading}<span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}"${name === 'loanRate' ? ' form="form"' : ''} type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}" ${described(name, text)} data-range="${fill(['quoteCount', 'children'].includes(name) ? c.rangeWhole : c.range, { min: show(min), max: show(max) })}">${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${name === 'rate' ? '' : hint(name, text)}<small class="error" id="${name}-error" role="alert"></small></div>`;
   };
   const select = (name) => `<div class="amount wide" id="${name}-row"><label for="${name}">${c[name].label}</label><select name="${name}" id="${name}">${CHOICES[name].map((v) => `<option value="${v}"${i[name] === v ? ' selected' : ''}>${c[name][v]}</option>`).join('')}</select></div>`;
   const tick = (name) => `<label class="tick"><input type="checkbox" id="${name}" name="${name}"${i[name] ? ' checked' : ''}><span>${c[name].label}</span></label>`;
@@ -129,7 +129,7 @@ ${choice('payPeriods')}
   </section>
 <section class="form-section" id="compare-inputs">
   <h2>${c.second}</h2>
-  <div class="pair">${amount('loanRate')}${amount('earnRate')}</div>
+  <div class="pair" id="rates">${amount('loanRate')}${amount('earnRate')}</div>
   <div id="offset-choices" class="benchmarks" role="group" aria-label="${t.ui.earnOptions}">
     ${[0, 5, 6, 7].map(v => `<button type="button" data-offset="${v}" aria-pressed="${i.earnRate === v}">${v}%</button>`).join('')}
   </div>
@@ -329,6 +329,7 @@ ${SYMBOLS}
         <fieldset class="switch"><legend class="hide">${calc.comparison.label}</legend>
           ${['cash','loan'].map((v) => `<label><input type="radio" form="form" name="comparison" value="${v}"${v === r.input.comparison ? ' checked' : ''}><span>${calc.comparison[v]}</span></label>`).join('')}
         </fieldset>
+        <div id="loan-slot"></div>
         <div id="r-lead">${out.lead}</div>
       </div>
       <section class="costs">
