@@ -320,6 +320,8 @@ footer p:first-child { max-width: 46em; }
   .mini span span { display: inline-block; }
   .mini span span:not(:last-child) { margin-right: 20px; }
   .mini b { flex: none; text-decoration: underline; }
+  .mini b:empty { display: none; }
+  .mini > * { pointer-events: none; } /* a tap still counts when the words change under it */
 }
 @media (max-width: 900px) {
   .thirds { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -399,6 +401,12 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-top: 17px; margin-top: 17px; border-top: 1px dashed #afc0d266; }
 .metrics > div + div { border-left: 1px solid #afc0d266; padding-left: 20px; }
 .metrics b { display: block; font-size: 21px; }
+.budget { margin-top: 10px; border-top: 1px dashed #afc0d266; }
+.budget dl { margin: 8px 0 0; gap: 6px; max-width: 34em; }
+.budget dl div { display: flex; justify-content: space-between; gap: 12px; padding: 0; border: 0; }
+.budget dt { font-weight: 400; }
+.budget dt small { display: block; font-size: 12.5px; line-height: 1.45; color: inherit; }
+.budget dd { flex: none; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .results > * { grid-column: 1 / -1; }
 .results > #r-projection:empty { display: none; }
 #r-projection { overflow-wrap: anywhere; }
@@ -478,7 +486,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   #loan-slot { float: right; clear: right; margin: 0 0 -10px 14px; }
   #loan-slot .amount { grid-template-columns: 1fr auto; gap: 3px 8px; }
   #loan-slot label { font-size: 14px; font-weight: 600; white-space: nowrap; }
-  #loan-slot .box { width: 76px; padding-inline: 8px; border-color: transparent; color: var(--ink); }
+  #loan-slot .box { width: 88px; padding-inline: 8px; border-color: transparent; color: var(--ink); }
   #loan-slot .box:focus-within { outline-color: #73ead1; }
   #loan-slot .box:has([aria-invalid=true]) { border-color: #ffbca3; }
   #loan-slot .box input { height: 34px; font-size: 17px; text-align: right; }
@@ -489,8 +497,18 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .headline span, .metrics { color: #d4e6f9; font-size: 14px; }
   .saving { color: #8df1d2; }
   .extra { color: #ffbca3; }
+  .headline .even { color: #fff; }
   .metrics { clear: both; }
   .metrics b { margin-top: 5px; color: white; line-height: 1.2; }
+  .budget { color: #d4e6f9; font-size: 14px; }
+  .budget summary { justify-content: space-between; min-height: 40px; margin-bottom: -8px; line-height: 1.4; }
+  .budget summary::before { order: 3; width: 8px; height: 8px; border-color: currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-right: 5px; }
+  .budget[open] summary::before { transform: rotate(225deg); }
+  .budget dd { color: #fff; }
+  #undone { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; padding: 4px 6px 4px 14px; border-radius: 10px; background: #e5f7f2; color: #076456; font-size: 14px; font-weight: 600; }
+  #undone span { overflow-wrap: anywhere; min-width: 0; }
+  #undone button { flex: none; min-height: 38px; padding: 0 12px; border: 0; color: inherit; font-size: 14px; text-decoration: underline; }
+  #results:focus { outline: 0; }
   #r-totals-title { margin-bottom: 10px; }
   .results :is(.note, #r-budget), #r-notices { font-size: 14px; }
   #r-budget { margin-top: 12px; }
@@ -645,7 +663,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 /* On paper: the visitor's numbers as a short list, what they come to, and the note at the foot. */
 @media print {
   @page { margin: 14mm; }
-  .form-title, .switch, #loan-slot, #offset, .benchmarks { display: none; }
+  .form-title, #undone, .switch, #loan-slot, #offset, .benchmarks { display: none; }
   #r-interest span { margin-left: 1em; }
   #ev-fields, #history, .pair { display: block; }
   .headline strong { font-size: 25pt; }
@@ -731,7 +749,10 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 #plans th, #plans td { min-width:105px; white-space:normal; overflow-wrap:anywhere; padding:9px 6px; }
 #plans th:first-child { position:sticky; left:0; background:white; min-width:88px; }
 #plans small { color: #087462; font-weight:bold; }
-#plans tr:nth-child(9) td { background:#eaf5ff; font-weight:700; }
+#plans .total td { background:#eaf5ff; font-weight:700; }
+#plans .differs td { background:#fff6e4; font-weight:650; }
+#plans .gaps { list-style:none; padding:0; margin:14px 0 0; font-size:14px; line-height:1.6; }
+#plans .gaps span { display:inline-block; margin-right:12px; }
 #scenarios #plans button { padding:5px; min-height:34px; margin-block:2px; font-size:13px; }
 #r-ownership .best { color:#076456; font-weight:700; }
 #r-ownership .best b { background:#0a8070; }
@@ -835,6 +856,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .flow svg { width: 46px; height: 46px; }
   .flow span { color: #4881c2; font-size: 32px; }
   .basics, .fit-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 40px; margin-top: 25px; }
+  #how .basics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px 48px; }
   .fit-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .basics h3, .fit-columns h3 { font-size: 18px; margin-bottom: 8px; }
   .basics p, .fit-columns ul { color: var(--soft); }
@@ -926,7 +948,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .start { padding-block: 20px; min-height: 0; }
   .hero h1 { font-size: 26px; }
   .hero p { font-size: 14px; }
-  .basics, .fit-columns { grid-template-columns: 1fr; gap: 22px !important; }
+  :is(.basics, .fit-columns, #how .basics) { grid-template-columns: 1fr; gap: 22px !important; }
   .flow { padding: 20px 14px; }
   .flow div { font-size: 15px; }
   .flow svg { width: 36px; height: 36px; }

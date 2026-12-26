@@ -69,12 +69,15 @@ export function payslip(r, t) {
 <tfoot><tr><th scope="row">${s.net}</th><td>${money(p.before.net)}</td><td>${money(p.after.net)}</td></tr></tfoot></table>`;
 }
 
+// A gap this small turns on an insurance bill or a fee, so it is not called a saving or a loss.
+export const CLOSE = 0.02;
 function comparison(r, t) {
   const { comparison, years } = r.input;
   const gap = r.totals[comparison] - r.totals.novated;
+  const close = Math.abs(gap) < r.totals[comparison] * CLOSE;
   const term = count(t.years, years);
   const ahead = Math.round(gap) >= 0;
-  return { term, gap, years, ahead, label: t.ui[comparison] };
+  return { term, gap, years, ahead, close, label: t.ui[comparison] };
 }
 
 function rateImpact(r, t) {
@@ -88,18 +91,21 @@ function rateImpact(r, t) {
 
 function lead(r, t, per) {
   const p = payLines(r);
-  const { term, gap, years, ahead, label } = comparison(r, t);
+  const { term, gap, years, ahead, close, label } = comparison(r, t);
   const u = t.ui;
-  const title = fill(ahead ? u.saves : u.costs, { term });
-  const drop = fill(t.out.mini.drop, { per, amount: money(p.less) });
-  const reserve = fill(u.reserve, { per, sum: money(budget(r).reserve) });
+  const title = fill(close ? u.even : ahead ? u.saves : u.costs, { term });
+  const plan = budget(r);
+  // The payslip shows the smaller pay. What the visitor has to put by on top of it opens underneath.
+  const lines = [[u.payDrop, p.less], [u.forResidual, plan.reserve, fill(u.residualWhy, { term, sum: money(r.residualWithGst) })], [u.forTax, plan.due, u.taxWhy], [u.forCharging, plan.charging]]
+    .filter(([, v], n) => !n || v).map(([name, v, why]) => `<div><dt>${name}${why ? `<small>${why}</small>` : ''}</dt><dd>${money(v)}</dd></div>`).join('');
   const rateLabel = fill(r.quote ? u.inferredRate : u.leaseRate, { rate: +r.input.rate.toFixed(2) });
-  const annual = fill(u.lite.annual, { sum: money(Math.abs(gap) / years) });
+  const annual = close ? fill(ahead ? u.evenAhead : u.evenBehind, { pct: CLOSE * 100 }) : fill(u.lite.annual, { sum: money(Math.abs(gap) / years) });
   return `<div class="headline"><h3>${title}</h3>
-    <strong class="${ahead ? 'saving' : 'extra'}">${money(Math.abs(gap))}</strong>
+    <strong class="${close ? 'even' : ahead ? 'saving' : 'extra'}">${money(Math.abs(gap))}</strong>
     <a class="rate-summary" href="#${r.quote ? 'quotePayment' : 'rate'}">${rateLabel}</a> <span>${label} · ${annual}${r.input.earnRate ? ' · ' + basis(r,u) : ''}</span></div>
-    <div class="metrics"><div>${drop}<b>${money(p.before.net)} → ${money(p.after.net)}</b></div>
-      <div>${u.tail}<b>${money(r.residualWithGst)}</b>${reserve}</div></div>`;
+    <div class="metrics"><div>${fill(t.out.mini.drop, { per, amount: money(p.less) })}<b>${money(p.before.net)} → ${money(p.after.net)}</b></div>
+      <div>${u.tail}<b>${money(r.residualWithGst)}</b>${fill(u.reserve, { per, sum: money(plan.reserve) })}</div></div>
+    <details class="budget"><summary>${fill(u.setAside, { per, sum: money(plan.total) })}</summary><dl>${lines}</dl></details>`;
 }
 
 function projection(r, t) {
@@ -315,11 +321,51 @@ function workings(r, t) {
   return [o.title, `<table class="plain"><tbody>${lines}<tr><th scope="row">${o.fbt}</th><td>${percent(r.fbtRule.rate)}%</td></tr></tbody></table><p class="note">${fill(o.rules[r.fbtRule.rule], LIMITS)}</p>`];
 }
 
+// The bar at the foot of a phone screen. It says where things stand, and goes to what comes next.
 function mini(r, t, per) {
   const o = t.out.mini;
-  const { term, gap, ahead, label } = comparison(r, t);
-  const change = ahead ? t.ui.plus : t.ui.minus;
-  return `<span>${fill(o.drop, { amount: money(payLines(r).less), per })}</span> <span>${term} · ${label} · ${change} ${money(Math.abs(gap))}</span>`;
+  const { term, gap, ahead, close, label } = comparison(r, t);
+  const change = close ? t.ui.about : `${ahead ? t.ui.plus : t.ui.minus} ${money(Math.abs(gap))}`;
+  const first = r.quote ? fill(o.rate, { rate: +r.input.rate.toFixed(2) }) : fill(o.drop, { amount: money(payLines(r).less), per });
+  return { mini: `<span>${first}</span> <span>${term} · ${label} · ${change}</span>`,
+    'mini-go': r.quote ? o.toQuote : o.toResults, go: r.quote ? 'r-quote' : 'results' };
+}
+// The same bar when a field has to be filled in or put right first.
+export const miniTo = (text, go) => ({ mini: `<span>${text} →</span>`, 'mini-go': '', go });
+
+// Why saved plans differ. When only the quotes differ, the gap to the cheapest one is split into its
+// parts. When the plans are for different cars or people, it names what is different instead.
+const PLAN_CONDITIONS = {
+  carType: (r) => [r.input.carType, r.fbtRule.rule], price: (r) => [r.input.price, r.baseValue], salary: (r) => r.input.salary, term: (r) => r.input.years,
+  running: (r) => [r.runningRetail, r.chargeGap], policy: (r) => [r.input.superOnReduced, r.input.gstPassedOn],
+  personal: ({ input: i }) => [i.hospitalCover, i.help && [i.helpBalance], i.family && [i.partner, i.children]],
+  offset: ({ input: i }) => i.earnRate && [i.earnRate, i.valuation], loan: ({ input: i }) => [i.deposit, i.loanRate, i.loanFee, i.loanPeriods],
+};
+export function planDifferences(list) {
+  return Object.keys(PLAN_CONDITIONS).filter((k) => new Set(list.map((r) => JSON.stringify(PLAN_CONDITIONS[k](r)))).size > 1);
+}
+export function planGap(r, best) {
+  const { years } = r.input;
+  const more = (...keys) => keys.reduce((sum, k) => sum + (best.breakdown[k] - r.breakdown[k]) * years, 0);
+  return roundTogether({
+    interest: more('interest'), fees: more('fees'), adjustment: more('adjustment'), tax: more('taxSaved'),
+    gst: more('gstCar', 'gstRunning', 'gstKept', 'gstResidual', 'gstPostTax'), fbt: more('fbt'),
+    surcharge: more('surcharge'), super: more('super'), earned: more('earned', 'loanFees'),
+  }, Math.round(r.totals.novated) - Math.round(best.totals.novated));
+}
+export function planNotes(list, t) {
+  if (list.length < 2) return '';
+  const d = t.ui.d;
+  const different = planDifferences(list);
+  if (different.length) return `<p class="caution">${fill(d.different, { list: different.map((k) => d.differ[k]).join(d.comma) })}</p>`;
+  const letter = (r) => String.fromCharCode(65 + list.indexOf(r));
+  const best = list.reduce((a, b) => (Math.round(b.totals.novated) < Math.round(a.totals.novated) ? b : a));
+  return `<ul class="gaps">${list.filter((r) => r !== best).map((r) => {
+    const parts = Object.entries(planGap(r, best)).filter(([, v]) => v).sort(([, a], [, b]) => Math.abs(b) - Math.abs(a));
+    const total = Math.round(r.totals.novated) - Math.round(best.totals.novated);
+    const values = { plan: letter(r), best: letter(best), sum: money(total) };
+    return `<li>${total ? `<b>${fill(d.gap, values)}</b> ${parts.map(([k, v]) => `<span>${d.gapParts[k]} ${signed(v)}</span>`).join(' ')}` : fill(d.gapNone, values)}</li>`;
+  }).join('')}</ul>`;
 }
 
 // The assumptions that move the result most, so that nobody has to open the panel to see them.
@@ -363,7 +409,7 @@ function negotiation(r, t, sample, thresholds) {
 
 function impact(r, t) {
   const d = t.ui.d;
-  const gap = comparison(r, t).gap;
+  const { gap, close } = comparison(r, t);
   const messages = [];
   if (r.input.carType === 'ev' && r.input.charging !== 'budget') {
     messages.push(fill(d.powerOutput, { budget: money(r.energy), real: money(r.actual), gap: signed(r.chargeGap) }));
@@ -371,7 +417,7 @@ function impact(r, t) {
   if (r.input.extras) messages.push(fill(d.feeInfo, { sum: money(r.input.extras) }));
   if (r.input.firstIns) messages.push(fill(d.feeOn, { sum: money(r.upfrontInsurance) }));
   if (Math.abs(r.adjustment) >= 1) messages.push(fill(r.adjustment > 0 ? d.feeOff : d.feeShort, { sum: money(Math.abs(r.adjustment)) }));
-  if (Math.abs(gap) < 500) messages.push(d.close);
+  if (close) messages.push(d.close);
   const sg = `<div class="facts cash-split">
     <span>${d.cashOnly}<strong>${signed(gap + r.superCost)}</strong></span>
     <span>${d.sg}<strong>${money(-r.superCost)}</strong></span>
@@ -437,12 +483,13 @@ export function results(r, t) {
   const quotePer = t.per[r.input.quoteUnit === 'rental' ? 12 : r.input.quoteUnit];
   if (r.input.hasQuote && !r.quote) {
     const message = quote(r, t, quotePer);
-    return { quote: message, rated: rated(r, t, quotePer), mini: r.input.quotePayment === undefined ? t.ui.update : t.ui.quoteInvalid,
-      notices: message, assumed: '' };
+    const next = r.flags.countOdd ? miniTo(t.ui.quoteInvalid, 'quoteCount') : r.flags.residualOdd ? miniTo(t.ui.quoteInvalid, 'quoteResidual')
+      : miniTo(r.input.quotePayment === undefined ? t.ui.update : t.ui.quoteInvalid, 'quotePayment');
+    return { quote: message, rated: rated(r, t, quotePer), ...next, notices: message, assumed: '' };
   }
   if (r.flags.unaffordable) {
     const why = t.out.notices.unaffordable;
-    return { notices: `<p class="bad">${why}</p>`, mini: `<span>${why}</span>`, assumed: assumed(r, t) };
+    return { notices: `<p class="bad">${why}</p>`, ...miniTo(why, 'price'), assumed: assumed(r, t) };
   }
   const point = cashBreakEven(r);
   const plan = budget(r);
@@ -476,7 +523,7 @@ export function results(r, t) {
     balance: point === null ? fill(t.ui.baseline, { rate: r.input.earnRate })
       : fill(t.ui.balance, { rate: point.toFixed(2) }),
     lead: lead(r, t, per), quote: quote(r, t, quotePer), rated: rated(r, t, quotePer), notices: notices(r, t), slip: payslip(r, t),
-    mini: mini(r, t, per), assumed: assumed(r, t),
+    ...mini(r, t, per), assumed: assumed(r, t),
   };
   for (const [name, make] of Object.entries(FOLDS)) [out[`${name}-title`], out[name]] = make(r, t, per);
   return out;

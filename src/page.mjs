@@ -1,6 +1,6 @@
 // The whole page as one HTML string, for one language.
 import { skyline } from './skyline.mjs';
-import { compute, payLines, roundTogether, statutoryRate, withDefaults } from './calc.mjs';
+import { budget, compute, payLines, roundTogether, statutoryRate, withDefaults } from './calc.mjs';
 import { CHOICES, RANGES } from './fields.mjs';
 import { CHECKED, DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR, TERM_QUOTES } from './rules.mjs';
 import en from './text/en.mjs';
@@ -86,6 +86,7 @@ function form(t) {
   return `<form id="form" aria-label="${c.inputs}" novalidate>
 <noscript><p class="notice">${c.noscript}</p></noscript>
 <div class="form-title">${choice('hasQuote')}<button type="reset">↺ ${c.reset}</button></div>
+<p id="undone" role="status" hidden><span></span> <button type="button">${t.ui.d.takeBack}</button></p>
 ${choice('carType')}
 <div class="pair">${amount('price', [20000, 150000, 1000])}${amount('salary', [40000, 300000, 1000])}</div>
 ${choice('years')}
@@ -249,6 +250,7 @@ export function page(t, { root, otherHref }) {
     owedFull: money(r.leaving.owed[1].full),
     owedLeast: money(r.leaving.owed[1].least),
     residual: money(r.residualWithGst),
+    reserve: money(budget(r).reserve),
     rfba: money(r.reportable),
     incomeAfter: money(r.incomeTest.after),
     share: FBT.statutory * 100,
@@ -322,8 +324,8 @@ ${SYMBOLS}
 <section class="band sky" id="calculator">
   <div class="head print-head"><h2>${calc.h2}</h2><p class="intro">${calc.intro}</p><p class="printed">${say(calc.printed)}</p></div>
   <div class="sheet">
-    <div class="inputs">${form(t)}<a class="mini" href="#results"><span id="r-mini">${out.mini}</span> <b>${calc.details}</b></a></div>
-    <div class="results" id="results">
+    <div class="inputs">${form(t)}<a class="mini" id="mini" href="#results"><span id="r-mini">${out.mini}</span> <b id="r-mini-go">${out['mini-go']}</b></a></div>
+    <div class="results" id="results" tabindex="-1">
       <h3 class="hide">${t.out.h3}</h3>
       <div class="ticket">
         <fieldset class="switch"><legend class="hide">${calc.comparison.label}</legend>
@@ -344,7 +346,8 @@ ${SYMBOLS}
       <details class="drawer" id="calculation-details">
         <summary>${lite.details}</summary>
         <div class="detail-stack">
-      <div class="take"><p><button type="button" id="copy-link">${t.out.take.link}</button> <button type="button" id="print">${t.out.take.print}</button> <a href="#scenarios">${lite.quoteTools}</a> <span id="copied" role="status"></span></p><small>${t.out.take.note}</small></div>
+      <div class="take"><p><button type="button" id="copy-link">${t.out.take.link}</button> <button type="button" id="print">${t.out.take.print}</button> <a href="#scenarios">${lite.quoteTools}</a> <span id="copied" role="status"></span></p>
+        <label class="tick"><input type="checkbox" id="share-personal" aria-describedby="share-note"><span>${t.out.take.personal}</span></label><small id="share-note">${fill(t.out.take.without, { salary: money(DEFAULTS.salary) })}</small></div>
           <section class="costs">
         <div class="comparison"><span id="r-balance">${out.balance}</span> <button type="button" id="offset">${t.ui.offset}</button></div>
         <p id="r-budget">${out.budget}</p>
@@ -380,7 +383,7 @@ ${SYMBOLS}
     ${how.parties.map((p,k) => `<div><svg aria-hidden="true"><use href="#${['you','employer','finance'][k]}"/></svg>${p.name}</div>`).join('<span aria-hidden="true">→</span>')}
   </div>
   <div class="basics">
-    ${['tax','bills','end'].map(key => `<div><h3>${lite[key]}</h3><p>${lite[key+'Body']}</p></div>`).join('')}
+    ${['tax','fbt','bills','end'].map(key => `<div><h3>${lite[key]}</h3><p>${say(lite[key+'Body'])}${key === 'fbt' ? ` <a href="#fbt">${lite.fbtLink}</a>` : ''}</p></div>`).join('')}
   </div>
   <details class="learn-more"><summary>${lite.guide}</summary>
 <section class="topic" id="how-detail">

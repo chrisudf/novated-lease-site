@@ -113,7 +113,8 @@ for (const [path, html] of Object.entries(pages)) {
 
   test(`${path}: every part of the results has a place on the page`, () => {
     const t = path.startsWith('zh') ? zh : en;
-    for (const name of Object.keys(results(compute({}), t))) assert.match(html, new RegExp(` id="r-${name}"`));
+    const { go, ...parts } = results(compute({}), t); // go is where the bar on a phone leads
+    for (const name of Object.keys(parts)) assert.match(html, new RegExp(` id="r-${name}"`));
   });
 
   test(`${path}: every number field has a place for its error, and says what it accepts`, () => {

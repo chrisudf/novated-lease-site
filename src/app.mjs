@@ -1,10 +1,10 @@
 // Everything that moves in the browser: the calculator first, then copying, printing, the menu and
 // the checklist.
-import { TERM_QUOTES, LCT_FUEL_EFFICIENT } from './rules.mjs';
+import { DEFAULTS, TERM_QUOTES, LCT_FUEL_EFFICIENT } from './rules.mjs';
 import { compute, NEAR_LIMIT, withDefaults } from './calc.mjs';
 import { accept, fromLink, fromQuery } from './fields.mjs';
 import { invalidFields, market } from './decisions.mjs';
-import { fill, count, results, money, unrated } from './view.mjs';
+import { fill, count, results, miniTo, money, planDifferences, planNotes, unrated } from './view.mjs';
 
 const $ = (id) => document.getElementById(id);
 const t = JSON.parse($('text').textContent);
@@ -97,6 +97,7 @@ function flag(el, bad) {
 const said = () => [$('r-mini'), ...$('r-quote').querySelectorAll('h4, .bad')].map((el) => el.textContent).join(' ');
 
 let talk;
+const shown = new Map(); // what each part holds now
 function draw() {
   const i = withDefaults(changed);
   for (const field of form.querySelectorAll('[data-related]')) {
@@ -131,7 +132,7 @@ function draw() {
   const invalid = refused().find(el => !el.closest('[hidden]'));
   if (invalid) reveal(invalid);
   const message = invalid && (invalid.dataset.cross ? t.ui.road : t.ui.invalid + ' · ' + invalid.labels[0].textContent);
-  const out = invalid ? { mini: message, notices: `<p class="bad">${message}</p>`, rated: unrated(t) } : results(compute(changed), t);
+  const out = invalid ? { ...miniTo(message, invalid.id), notices: `<p class="bad">${message}</p>`, rated: unrated(t) } : results(compute(changed), t);
   $('copy-link').disabled = $('print').disabled = !out.lead || wrong($('targetRate'));
   $('store-plan').disabled = plans.length >= 3 || $('print').disabled;
   if (out.lead) $('targetRate').placeholder = String(market({input:i, baseValue:i.price-i.onRoad}).middle);
@@ -139,10 +140,16 @@ function draw() {
   $('use-median').disabled = !wrong($('targetRate')) && i.targetRate === undefined;
   $('copied').textContent = '';
   $('copied').parentElement.querySelector('textarea')?.remove();
-  const expanded = document.querySelector('.rebate')?.open;
-  for (const el of document.querySelectorAll('[id^="r-"]')) el.innerHTML = out[el.id.slice(2)] ?? '';
-  const rebate = document.querySelector('.rebate');
-  if (rebate && expanded) rebate.open = true;
+  const expanded = ['.rebate', '.budget'].filter((x) => document.querySelector(x)?.open);
+  // A part that has not changed is left alone. Replacing it would drop the keyboard focus, or the
+  // click, of someone who goes from a field straight to a link in it.
+  for (const el of document.querySelectorAll('[id^="r-"]')) {
+    const html = out[el.id.slice(2)] ?? '';
+    if (shown.get(el) !== html) el.innerHTML = html;
+    shown.set(el, html);
+  }
+  $('mini').hash = out.go;
+  for (const x of expanded) document.querySelector(x)?.setAttribute('open', '');
   $('results').classList.toggle('blocked', !out.lead);
   clearTimeout(talk);
   talk = setTimeout(() => { $('live').textContent = said(); }, 700);
@@ -150,6 +157,7 @@ function draw() {
 
 function update(typing) {
   save('sessionStorage', INPUTS, query());
+  if (undone && undone.after !== query()) forget();
   fillForm(typing);
   draw();
 }
@@ -269,6 +277,7 @@ $('use-median').addEventListener('click', () => {
   delete changed.targetRate;
   flag($('targetRate'), false);
   update();
+  $('targetRate').focus({ preventScroll: true }); // the button is off now
 });
 $('term-presets').addEventListener('click', ({ target }) => {
   const button = target.closest('[data-rate]');
@@ -288,7 +297,6 @@ $('offset-choices').addEventListener('click', ({ target }) => {
   settle();
   flag($('earnRate'), false);
   changed.earnRate = Number(button.dataset.offset);
-  changed.comparison = 'cash';
   update();
 });
 
@@ -301,7 +309,6 @@ $('offset').addEventListener('click', () => {
   settle();
   flag($('earnRate'), false);
   changed.earnRate = changed.earnRate ? 0 : 6;
-  changed.comparison = 'cash';
   update();
 });
 
@@ -309,7 +316,32 @@ form.addEventListener('submit', (e) => e.preventDefault());
 form.addEventListener('reset', (e) => {
   e.preventDefault();
   for (const el of document.querySelectorAll('#calculator details[open]')) el.open = false;
-  start({});
+  replace({}, t.ui.d.wasReset, document.querySelector('.form-title'), 'after');
+});
+
+// Going back to the defaults and loading a plan both replace every number, so both can be undone
+// until the next change.
+let undone;
+function replace(inputs, message, place, where) {
+  settle();
+  const before = { ...changed };
+  start(inputs);
+  forget();
+  if (new URLSearchParams(before).toString() === query()) return;
+  undone = { before, after: query() };
+  place[where]($('undone'));
+  $('undone').hidden = false;
+  $('undone').firstElementChild.textContent = message;
+}
+function forget() {
+  undone = undefined;
+  $('undone').hidden = true;
+}
+$('undone').querySelector('button').addEventListener('click', () => {
+  const { before } = undone;
+  const results = $('results').contains($('undone'));
+  start(before);
+  (results ? $('results') : form.querySelector('[type=reset]')).focus({ preventScroll: true });
 });
 
 // Begin again from a set of numbers, with nothing half typed and nothing marked wrong.
@@ -330,6 +362,16 @@ document.addEventListener('click', e => {
   const link = e.target.closest('a[href^="#"]');
   const target = link && $(link.hash.slice(1));
   if (target && !e.ctrlKey && !e.metaKey && !e.shiftKey) reveal(target);
+});
+// The bar at the foot of a phone screen can lead to a field. It is brought to the middle of the
+// screen, clear of the bars above and below, and is ready to type in.
+$('mini').addEventListener('click', (e) => {
+  const field = $($('mini').hash.slice(1));
+  if (!field.matches('input') || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  reveal(field);
+  field.focus({ preventScroll: true });
+  field.closest('.amount').scrollIntoView({ block: 'center' });
 });
 function revealHash() {
   const target = $(location.hash.slice(1));
@@ -388,8 +430,16 @@ function activeParams() {
   if (!params.size) params.set('hasQuote', 'false');
   return params;
 }
+// People post these links in group chats, so what they earn is only in one if they say so.
+const PERSONAL = ['salary', 'family', 'partner', 'children', 'help', 'helpBalance', 'hospitalCover'];
+$('share-personal').checked = false; // a reload may bring back an old tick
+$('share-personal').addEventListener('change', ({ target }) => {
+  $('share-note').textContent = target.checked ? t.out.take.note : fill(t.out.take.without, { salary: money(DEFAULTS.salary) });
+});
 $('copy-link').addEventListener('click', () => {
   const params = activeParams();
+  if (!$('share-personal').checked) for (const name of PERSONAL) params.delete(name);
+  if (!params.size) params.set('hasQuote', 'false');
   copy(`${location.origin}${location.pathname}#calculator?${params}`, $('copied'));
 });
 
@@ -417,27 +467,27 @@ function showPlans() {
   $('store-plan').disabled = list.length >= 3 || $('print').disabled;
   $('plan-status').textContent = list.length >= 3 ? words.full : '';
   if (!list.length) { $('plans').innerHTML = ''; return; }
-  const conditions = r => {
-    const i = r.input;
-    return JSON.stringify([i.carType, i.price, i.salary, i.years, i.earnRate, i.valuation, i.superOnReduced,
-      i.gstPassedOn, i.start, i.signing, i.km, i.hospitalCover, i.help, i.family, r.fbtRule.rule,
-      r.runningRetail, r.totals.loan, r.totals.cash, r.baseValue, i.charging, i.partner, i.children, i.helpBalance]);
-  };
-  const aligned = new Set(list.map(conditions)).size === 1;
+  const aligned = !planDifferences(list).length;
   const best = Math.min(...list.map(r => r.totals.novated));
-  const row = (label, render) => `<tr><th scope="row">${label}</th>${list.map((r,k) => `<td>${render(r,k)}</td>`).join('')}</tr>`;
+  // Rows that differ are marked. Some only matter, and only show, when they do.
+  const row = (label, render, { total, quiet } = {}) => {
+    const cells = list.map(render);
+    const differs = new Set(cells).size > 1;
+    if (quiet && !differs) return '';
+    return `<tr class="${total ? 'total' : differs && label ? 'differs' : ''}"><th scope="row">${label}</th>${cells.map(x => `<td>${x}</td>`).join('')}</tr>`;
+  };
   const gap = n => fill(n >= 0 ? t.ui.gain : t.ui.loss, {sum:money(Math.abs(n))});
   const costs = r => money(r.totals.novated) + (aligned && list.length > 1 && best === r.totals.novated ? `<small>${words.lowest}</small>` : '');
   const actions = (_, k) => `<button type="button" data-load="${k}">${words.load}</button> <button type="button" data-remove="${k}">${words.remove}</button>`;
-  $('plans').innerHTML = `${aligned ? '' : `<p class="caution">${words.different}</p>`}
+  $('plans').innerHTML = `${planNotes(list, t)}
     <div class="scroll" tabindex="0"><table><thead><tr><th>${words.saved}</th>
     ${plans.map((x,k) => `<th scope="col">${String.fromCharCode(65+k)} · ${safe(x.name)}</th>`).join('')}</tr></thead>
-    <tbody>${row(words.price,r=>money(r.input.price))}${row(words.term,r=>count(t.years,r.input.years))}
+    <tbody>${row(words.differ.carType,r=>words.cars[r.input.carType],{quiet:true})}${row(words.price,r=>money(r.input.price))}${row(words.salary,r=>money(r.input.salary),{quiet:true})}${row(words.term,r=>count(t.years,r.input.years))}
     ${row(words.rate,r=>+r.input.rate.toFixed(2)+'%')}${row(words.principal,r=>money(r.financed))}
     ${row(words.fees,r=>money(r.input.setupFee+r.input.adminFee*r.input.years))}
     ${row(words.running,r=>money(r.runningRetail))}${row(t.ui.tail,r=>money(r.residualWithGst))}
     ${row('Offset',r=>r.input.earnRate ? r.input.earnRate+'% · '+words[r.input.valuation] : '0%')}
-    ${row(words.savedTotal,costs)}${row(words.vsCash,r=>gap(r.totals.cash-r.totals.novated))}
+    ${row(words.savedTotal,costs,{total:true})}${row(words.vsCash,r=>gap(r.totals.cash-r.totals.novated))}
     ${row(words.vsLoan,r=>gap(r.totals.loan-r.totals.novated))}
     ${row('',actions)}</tbody></table></div>`;
 }
@@ -455,20 +505,24 @@ $('store-plan').addEventListener('click', () => {
   const name = $('scenario-name').value.trim() || words.saved + ' ' + (plans.length + 1);
   const item = { name, query: activeParams().toString() };
   if (persist([...plans, item])) $('scenario-name').value = '';
+  if ($('store-plan').disabled) toPlans();
 });
 $('plans').addEventListener('click', e => {
   const button = e.target.closest('button');
   if (!button) return;
   if (button.dataset.load !== undefined) {
     const item = plans[button.dataset.load];
-    start(fromQuery(item.query));
+    replace(fromQuery(item.query), fill(words.wasLoaded, { name: item.name }), $('results'), 'prepend');
     $('scenario-name').value = item.name;
+    $('results').focus({ preventScroll: true });
     $('results').scrollIntoView({block: 'start'});
   } else if (button.dataset.remove !== undefined) {
-    persist(plans.filter((_, k) => k !== Number(button.dataset.remove)), plans);
+    if (persist(plans.filter((_, k) => k !== Number(button.dataset.remove)), plans)) $('undo-plan').focus();
   }
 });
-$('undo-plan').addEventListener('click', () => { if (undo) persist(undo); });
+$('undo-plan').addEventListener('click', () => { if (undo && persist(undo)) toPlans(); });
+// The button just pressed is gone or off, so the keyboard goes on from the heading of this part.
+function toPlans() { $('scenarios').querySelector('summary').focus(); }
 showPlans();
 // The other language is often open in another tab. Without this, saving here would drop its plans.
 addEventListener('storage', (e) => {
