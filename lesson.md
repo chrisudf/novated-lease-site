@@ -124,3 +124,14 @@
 - **Lesson**: a shortcut does what typing the same value does. If it has to change a second setting,
   the visitor has to be told.
 - Covered by: `only the switch changes what the lease is compared with`.
+
+## 13. A new class name was already in use
+
+- **Symptom**: the table under "When does it really save?" lost most of its text: white on white.
+- **Cause**: the result card got a white `.even` for a result close to break-even. `.split.even` was
+  already the name of the two-column layout, so its text turned white too.
+- **Fix**: the rule is now `.headline .even`.
+- **Found by**: the owner, on the preview. The checks looked only at the parts that were changed.
+- **Lesson**: search the style sheet and the page for a class name before using it, and scope a new
+  rule to its part. After a style change look at the whole page with everything open.
+- Covered by: `the colour of a result close to break-even stays on the result card`.

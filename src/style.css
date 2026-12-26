@@ -497,7 +497,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .headline span, .metrics { color: #d4e6f9; font-size: 14px; }
   .saving { color: #8df1d2; }
   .extra { color: #ffbca3; }
-  .even { color: #fff; }
+  .headline .even { color: #fff; }
   .metrics { clear: both; }
   .metrics b { margin-top: 5px; color: white; line-height: 1.2; }
   .budget { color: #d4e6f9; font-size: 14px; }

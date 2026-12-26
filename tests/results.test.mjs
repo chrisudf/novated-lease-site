@@ -96,3 +96,10 @@ test('a link leaves out what the visitor earns and owes unless they tick the box
   for (const name of ['salary', 'partner', 'children', 'helpBalance', 'hospitalCover']) assert.ok(names.includes(name), name);
   for (const html of Object.values(pages)) assert.match(html, /<input type="checkbox" id="share-personal"(?![^>]*checked)/);
 });
+
+test('the colour of a result close to break-even stays on the result card', async () => {
+  // Two-column layouts are called .even as well, and a white .even once hid the text in them.
+  const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.headline \.even \{ color/);
+  assert.doesNotMatch(css, /^\s*\.even \{[^}]*color/m);
+});
