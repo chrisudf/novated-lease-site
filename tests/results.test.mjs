@@ -21,7 +21,7 @@ test('the parts of the budget on the card add up, and those that are nil are lef
     const r = compute(input);
     for (const t of [en, zh]) {
       const { lead } = results(r, t);
-      const parts = dollars(lead.match(/<dl>(.*?)<\/dl>/s)[1]);
+      const parts = [...lead.matchAll(/<dd>(.*?)<\/dd>/g)].flatMap((m) => dollars(m[1]));
       assert.equal(parts.length, rows);
       assert.equal(parts.reduce((a, b) => a + b, 0), budget(r).total);
       assert.match(lead, /<details class="budget"><summary>/); // closed until asked for

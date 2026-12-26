@@ -96,8 +96,8 @@ function lead(r, t, per) {
   const title = fill(close ? u.even : ahead ? u.saves : u.costs, { term });
   const plan = budget(r);
   // The payslip shows the smaller pay. What the visitor has to put by on top of it opens underneath.
-  const lines = [[u.payDrop, p.less], [u.forResidual, plan.reserve], [u.forTax, plan.due], [u.forCharging, plan.charging]]
-    .filter(([, v], n) => !n || v).map(([name, v]) => `<div><dt>${name}</dt><dd>${money(v)}</dd></div>`).join('');
+  const lines = [[u.payDrop, p.less], [u.forResidual, plan.reserve, fill(u.residualWhy, { term, sum: money(r.residualWithGst) })], [u.forTax, plan.due, u.taxWhy], [u.forCharging, plan.charging]]
+    .filter(([, v], n) => !n || v).map(([name, v, why]) => `<div><dt>${name}${why ? `<small>${why}</small>` : ''}</dt><dd>${money(v)}</dd></div>`).join('');
   const rateLabel = fill(r.quote ? u.inferredRate : u.leaseRate, { rate: +r.input.rate.toFixed(2) });
   const annual = close ? fill(ahead ? u.evenAhead : u.evenBehind, { pct: CLOSE * 100 }) : fill(u.lite.annual, { sum: money(Math.abs(gap) / years) });
   return `<div class="headline"><h3>${title}</h3>

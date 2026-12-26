@@ -383,7 +383,7 @@ ${SYMBOLS}
     ${how.parties.map((p,k) => `<div><svg aria-hidden="true"><use href="#${['you','employer','finance'][k]}"/></svg>${p.name}</div>`).join('<span aria-hidden="true">→</span>')}
   </div>
   <div class="basics">
-    ${['tax','bills','end'].map(key => `<div><h3>${lite[key]}</h3><p>${lite[key+'Body']}</p></div>`).join('')}
+    ${['tax','fbt','bills','end'].map(key => `<div><h3>${lite[key]}</h3><p>${say(lite[key+'Body'])}${key === 'fbt' ? ` <a href="#fbt">${lite.fbtLink}</a>` : ''}</p></div>`).join('')}
   </div>
   <details class="learn-more"><summary>${lite.guide}</summary>
 <section class="topic" id="how-detail">
