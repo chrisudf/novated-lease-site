@@ -320,6 +320,8 @@ footer p:first-child { max-width: 46em; }
   .mini span span { display: inline-block; }
   .mini span span:not(:last-child) { margin-right: 20px; }
   .mini b { flex: none; text-decoration: underline; }
+  .mini b:empty { display: none; }
+  .mini > * { pointer-events: none; } /* a tap still counts when the words change under it */
 }
 @media (max-width: 900px) {
   .thirds { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -478,7 +480,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   #loan-slot { float: right; clear: right; margin: 0 0 -10px 14px; }
   #loan-slot .amount { grid-template-columns: 1fr auto; gap: 3px 8px; }
   #loan-slot label { font-size: 14px; font-weight: 600; white-space: nowrap; }
-  #loan-slot .box { width: 76px; padding-inline: 8px; border-color: transparent; color: var(--ink); }
+  #loan-slot .box { width: 88px; padding-inline: 8px; border-color: transparent; color: var(--ink); }
   #loan-slot .box:focus-within { outline-color: #73ead1; }
   #loan-slot .box:has([aria-invalid=true]) { border-color: #ffbca3; }
   #loan-slot .box input { height: 34px; font-size: 17px; text-align: right; }
@@ -489,8 +491,19 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .headline span, .metrics { color: #d4e6f9; font-size: 14px; }
   .saving { color: #8df1d2; }
   .extra { color: #ffbca3; }
+  .even { color: #fff; }
   .metrics { clear: both; }
   .metrics b { margin-top: 5px; color: white; line-height: 1.2; }
+  .metrics dl { margin: 7px 0 0; gap: 3px; }
+  .metrics dl div { display: flex; justify-content: space-between; gap: 10px; padding: 0; border: 0; }
+  .metrics dt { font-weight: 400; }
+  .metrics dd { margin: 0; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .metrics .net { margin: 7px 0 0; }
+  .metrics .net span { display: inline-block; }
+  #undone { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; padding: 4px 6px 4px 14px; border-radius: 10px; background: #e5f7f2; color: #076456; font-size: 14px; font-weight: 600; }
+  #undone span { overflow-wrap: anywhere; min-width: 0; }
+  #undone button { flex: none; min-height: 38px; padding: 0 12px; border: 0; color: inherit; font-size: 14px; text-decoration: underline; }
+  #results:focus { outline: 0; }
   #r-totals-title { margin-bottom: 10px; }
   .results :is(.note, #r-budget), #r-notices { font-size: 14px; }
   #r-budget { margin-top: 12px; }
@@ -645,7 +658,7 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 /* On paper: the visitor's numbers as a short list, what they come to, and the note at the foot. */
 @media print {
   @page { margin: 14mm; }
-  .form-title, .switch, #loan-slot, #offset, .benchmarks { display: none; }
+  .form-title, #undone, .switch, #loan-slot, #offset, .benchmarks { display: none; }
   #r-interest span { margin-left: 1em; }
   #ev-fields, #history, .pair { display: block; }
   .headline strong { font-size: 25pt; }
@@ -731,7 +744,10 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 #plans th, #plans td { min-width:105px; white-space:normal; overflow-wrap:anywhere; padding:9px 6px; }
 #plans th:first-child { position:sticky; left:0; background:white; min-width:88px; }
 #plans small { color: #087462; font-weight:bold; }
-#plans tr:nth-child(9) td { background:#eaf5ff; font-weight:700; }
+#plans .total td { background:#eaf5ff; font-weight:700; }
+#plans .differs td { background:#fff6e4; font-weight:650; }
+#plans .gaps { list-style:none; padding:0; margin:14px 0 0; font-size:14px; line-height:1.6; }
+#plans .gaps span { display:inline-block; margin-right:12px; }
 #scenarios #plans button { padding:5px; min-height:34px; margin-block:2px; font-size:13px; }
 #r-ownership .best { color:#076456; font-weight:700; }
 #r-ownership .best b { background:#0a8070; }

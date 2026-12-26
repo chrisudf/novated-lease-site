@@ -479,7 +479,7 @@ export function budget(r) {
   const reserve = Math.ceil(r.residualWithGst / (years * payPeriods));
   const due = Math.ceil(Math.max(0, r.taxTime.total) / payPeriods);
   const charging = Math.ceil(Math.max(0, r.chargeGap) / payPeriods);
-  return { reserve, due, total: payLines(r).less + reserve + due + charging };
+  return { reserve, due, charging, total: payLines(r).less + reserve + due + charging };
 }
 
 // Optional dated projection. Allocate annualised package costs by lease anniversaries,

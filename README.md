@@ -36,14 +36,16 @@ never mixes old and new files, and the folder can be cached for as long as the h
 
 The initial comparison is cash. Selecting Loan changes the headline, the estimated
 break-even lease rate and the detailed comparison together. Old saved plans and shared
-links with no comparison field keep the original loan comparison. With Loan selected, the car loan
+links with no comparison field keep the original loan comparison. Only that switch changes
+what the lease is compared with. With Loan selected, the car loan
 rate moves from the assumptions to just under the switch. It is the same field, so it keeps its value.
 
 The five primary inputs are vehicle type, drive-away price, salary, term and lease rate.
 By term uses the term-wide median. The card names that median and, under it, the one for
 similar car prices, which links to a separate benchmark. The assumptions and calculation
 details use native disclosure panels. Closing them preserves edits. Reset returns to the
-initial estimate without deleting saved scenarios. Printing expands the calculator details
+initial estimate without deleting saved scenarios. Resetting and loading a scenario can both be
+undone until the next change. Printing expands the calculator details
 temporarily.
 
 ## How the calculator compares
@@ -150,6 +152,11 @@ and the same employer. Optional HELP balances run down without indexation or vol
 Family MLS uses combined income for the tier and charges only the employee's own base.
 Unknown used-EV history gives the standard calculation plus a conditional alternative.
 
+The result card shows the budget per pay (`budget` in `src/calc.mjs`) with its parts. A gap under 2%
+of the total (`CLOSE` in `src/view.mjs`) is shown as about even. On a phone the bar at the foot of the
+screen leads to the field that needs attention, or to the results. Saved plans that differ only in
+the quote show what makes up the gap to the cheapest one. Others name the conditions that differ.
+
 The offset break-even rate uses the same monthly present values as the main result. Residual and
 tax-time reserves are rounded up per pay. They affect the cash budget only. Inputs and links
 stay client-side. The skyline is an inline SVG assembled at build time in `src/skyline.mjs`.
@@ -172,6 +179,8 @@ is normally $660.
   makes its inputs the active calculation. A reset clears the active calculation only.
 - The ticks on the list of questions: `localStorage`.
 - "Copy a link" puts the changed numbers after the `#`, which browsers don't send to the server.
+- A copied link leaves out salary, family, HELP and hospital cover unless the visitor ticks the box
+  beside the button (`PERSONAL` in `src/app.mjs`).
 
 Nothing is loaded from another site. The font, Overpass, is in `src/fonts/` under the SIL Open Font
 License, which is the file next to it. It is the Latin part only, in one file for every weight. Its

@@ -113,3 +113,14 @@
   letters and digits. `measureText` on a canvas does it.
 - Covered by: `the middle dot does not come from the font, where it has no width`. The test reads the
   style sheet; the width itself only shows in a browser.
+
+## 12. A shortcut changed a second setting
+
+- **Symptom**: with the car loan selected, typing a 6% offset rate said the lease cost $3,767 more.
+  Pressing the 6% button beside it said it saved $2,914. The totals had not moved.
+- **Cause**: the button also switched the comparison from the loan to cash. The offset rate once only
+  mattered against cash, and the button was not looked at again when it came to matter for both.
+- **Fix**: the button sets the rate and nothing else.
+- **Lesson**: a shortcut does what typing the same value does. If it has to change a second setting,
+  the visitor has to be told.
+- Covered by: `only the switch changes what the lease is compared with`.

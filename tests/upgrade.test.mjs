@@ -76,7 +76,7 @@ test('offset crossing is a present-value root and the residual is reserved just 
   close(rate, 4.33813);
   close(compute({ ...petrol, earnRate: rate }).savedAYear.vsCash, 0);
   assert.equal(cashBreakEven(compute({})), null);
-  assert.deepEqual(budget(compute({})), { reserve: 131, due: 0, total: 556 });
+  assert.deepEqual(budget(compute({})), { reserve: 131, due: 0, charging: 0, total: 556 });
   const r = compute({ help: true });
   assert.equal(payLines(r).less, 331);
   assert.equal(budget(r).due, 125);
