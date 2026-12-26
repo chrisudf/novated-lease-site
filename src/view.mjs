@@ -95,7 +95,7 @@ function lead(r, t, per) {
   const u = t.ui;
   const title = fill(close ? u.even : ahead ? u.saves : u.costs, { term });
   const plan = budget(r);
-  // What to have ready each pay: the smaller pay itself, and what falls due later.
+  // The payslip shows the smaller pay. What the visitor has to put by on top of it opens underneath.
   const lines = [[u.payDrop, p.less], [u.forResidual, plan.reserve], [u.forTax, plan.due], [u.forCharging, plan.charging]]
     .filter(([, v], n) => !n || v).map(([name, v]) => `<div><dt>${name}</dt><dd>${money(v)}</dd></div>`).join('');
   const rateLabel = fill(r.quote ? u.inferredRate : u.leaseRate, { rate: +r.input.rate.toFixed(2) });
@@ -103,8 +103,9 @@ function lead(r, t, per) {
   return `<div class="headline"><h3>${title}</h3>
     <strong class="${close ? 'even' : ahead ? 'saving' : 'extra'}">${money(Math.abs(gap))}</strong>
     <a class="rate-summary" href="#${r.quote ? 'quotePayment' : 'rate'}">${rateLabel}</a> <span>${label} · ${annual}${r.input.earnRate ? ' · ' + basis(r,u) : ''}</span></div>
-    <div class="metrics"><div>${fill(u.setAside, { per })}<b>${money(plan.total)}</b><dl>${lines}</dl></div>
-      <div>${u.tail}<b>${money(r.residualWithGst)}</b>${u.tailNote}<p class="net">${u.netPay} <span>${money(p.before.net)} → ${money(p.after.net)}</span></p></div></div>`;
+    <div class="metrics"><div>${fill(t.out.mini.drop, { per, amount: money(p.less) })}<b>${money(p.before.net)} → ${money(p.after.net)}</b></div>
+      <div>${u.tail}<b>${money(r.residualWithGst)}</b>${fill(u.reserve, { per, sum: money(plan.reserve) })}</div></div>
+    <details class="budget"><summary>${fill(u.setAside, { per, sum: money(plan.total) })}</summary><dl>${lines}</dl></details>`;
 }
 
 function projection(r, t) {
@@ -325,7 +326,7 @@ function mini(r, t, per) {
   const o = t.out.mini;
   const { term, gap, ahead, close, label } = comparison(r, t);
   const change = close ? t.ui.about : `${ahead ? t.ui.plus : t.ui.minus} ${money(Math.abs(gap))}`;
-  const first = r.quote ? fill(o.rate, { rate: +r.input.rate.toFixed(2) }) : fill(o.budget, { amount: money(budget(r).total), per });
+  const first = r.quote ? fill(o.rate, { rate: +r.input.rate.toFixed(2) }) : fill(o.drop, { amount: money(payLines(r).less), per });
   return { mini: `<span>${first}</span> <span>${term} · ${label} · ${change}</span>`,
     'mini-go': r.quote ? o.toQuote : o.toResults, go: r.quote ? 'r-quote' : 'results' };
 }

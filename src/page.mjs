@@ -1,6 +1,6 @@
 // The whole page as one HTML string, for one language.
 import { skyline } from './skyline.mjs';
-import { compute, payLines, roundTogether, statutoryRate, withDefaults } from './calc.mjs';
+import { budget, compute, payLines, roundTogether, statutoryRate, withDefaults } from './calc.mjs';
 import { CHOICES, RANGES } from './fields.mjs';
 import { CHECKED, DEFAULTS, EV_BILL, FBT, FUEL, LCT_FUEL_EFFICIENT, RESIDUAL, SOURCES, TAX_YEAR, TERM_QUOTES } from './rules.mjs';
 import en from './text/en.mjs';
@@ -250,6 +250,7 @@ export function page(t, { root, otherHref }) {
     owedFull: money(r.leaving.owed[1].full),
     owedLeast: money(r.leaving.owed[1].least),
     residual: money(r.residualWithGst),
+    reserve: money(budget(r).reserve),
     rfba: money(r.reportable),
     incomeAfter: money(r.incomeTest.after),
     share: FBT.statutory * 100,

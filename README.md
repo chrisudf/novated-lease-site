@@ -152,7 +152,8 @@ and the same employer. Optional HELP balances run down without indexation or vol
 Family MLS uses combined income for the tier and charges only the employee's own base.
 Unknown used-EV history gives the standard calculation plus a conditional alternative.
 
-The result card shows the budget per pay (`budget` in `src/calc.mjs`) with its parts. A gap under 2%
+Under the pay drop, the result card opens to show the whole budget per pay (`budget` in
+`src/calc.mjs`) with its parts. A gap under 2%
 of the total (`CLOSE` in `src/view.mjs`) is shown as about even. On a phone the bar at the foot of the
 screen leads to the field that needs attention, or to the results. Saved plans that differ only in
 the quote show what makes up the gap to the cheapest one. Others name the conditions that differ.

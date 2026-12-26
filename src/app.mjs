@@ -140,7 +140,7 @@ function draw() {
   $('use-median').disabled = !wrong($('targetRate')) && i.targetRate === undefined;
   $('copied').textContent = '';
   $('copied').parentElement.querySelector('textarea')?.remove();
-  const expanded = document.querySelector('.rebate')?.open;
+  const expanded = ['.rebate', '.budget'].filter((x) => document.querySelector(x)?.open);
   // A part that has not changed is left alone. Replacing it would drop the keyboard focus, or the
   // click, of someone who goes from a field straight to a link in it.
   for (const el of document.querySelectorAll('[id^="r-"]')) {
@@ -149,8 +149,7 @@ function draw() {
     shown.set(el, html);
   }
   $('mini').hash = out.go;
-  const rebate = document.querySelector('.rebate');
-  if (rebate && expanded) rebate.open = true;
+  for (const x of expanded) document.querySelector(x)?.setAttribute('open', '');
   $('results').classList.toggle('blocked', !out.lead);
   clearTimeout(talk);
   talk = setTimeout(() => { $('live').textContent = said(); }, 700);

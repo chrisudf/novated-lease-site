@@ -401,6 +401,11 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
 .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-top: 17px; margin-top: 17px; border-top: 1px dashed #afc0d266; }
 .metrics > div + div { border-left: 1px solid #afc0d266; padding-left: 20px; }
 .metrics b { display: block; font-size: 21px; }
+.budget { margin-top: 10px; border-top: 1px dashed #afc0d266; }
+.budget dl { margin: 8px 0 0; gap: 4px; max-width: 26em; }
+.budget dl div { display: flex; justify-content: space-between; gap: 12px; padding: 0; border: 0; }
+.budget dt { font-weight: 400; }
+.budget dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .results > * { grid-column: 1 / -1; }
 .results > #r-projection:empty { display: none; }
 #r-projection { overflow-wrap: anywhere; }
@@ -494,12 +499,11 @@ input[type=date] { font: inherit; padding: 8px; color: inherit; border: 1px soli
   .even { color: #fff; }
   .metrics { clear: both; }
   .metrics b { margin-top: 5px; color: white; line-height: 1.2; }
-  .metrics dl { margin: 7px 0 0; gap: 3px; }
-  .metrics dl div { display: flex; justify-content: space-between; gap: 10px; padding: 0; border: 0; }
-  .metrics dt { font-weight: 400; }
-  .metrics dd { margin: 0; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .metrics .net { margin: 7px 0 0; }
-  .metrics .net span { display: inline-block; }
+  .budget { color: #d4e6f9; font-size: 14px; }
+  .budget summary { justify-content: space-between; min-height: 40px; margin-bottom: -8px; line-height: 1.4; }
+  .budget summary::before { order: 3; width: 8px; height: 8px; border-color: currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-right: 5px; }
+  .budget[open] summary::before { transform: rotate(225deg); }
+  .budget dd { color: #fff; }
   #undone { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; padding: 4px 6px 4px 14px; border-radius: 10px; background: #e5f7f2; color: #076456; font-size: 14px; font-weight: 600; }
   #undone span { overflow-wrap: anywhere; min-width: 0; }
   #undone button { flex: none; min-height: 38px; padding: 0 12px; border: 0; color: inherit; font-size: 14px; text-decoration: underline; }

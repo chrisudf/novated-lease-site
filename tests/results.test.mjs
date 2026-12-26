@@ -24,7 +24,8 @@ test('the parts of the budget on the card add up, and those that are nil are lef
       const parts = dollars(lead.match(/<dl>(.*?)<\/dl>/s)[1]);
       assert.equal(parts.length, rows);
       assert.equal(parts.reduce((a, b) => a + b, 0), budget(r).total);
-      assert.ok(lead.includes(`<b>${money(budget(r).total)}</b>`));
+      assert.match(lead, /<details class="budget"><summary>/); // closed until asked for
+      assert.ok(lead.match(/<summary>(.*?)<\/summary>/)[1].includes(money(budget(r).total)));
     }
   }
 });
