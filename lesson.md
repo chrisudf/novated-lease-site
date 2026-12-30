@@ -135,3 +135,16 @@
 - **Lesson**: search the style sheet and the page for a class name before using it, and scope a new
   rule to its part. After a style change look at the whole page with everything open.
 - Covered by: `the colour of a result close to break-even stays on the result card`.
+
+## 14. A blank box was filled with the guess that flattered the quote
+
+- **Symptom**: a two-year quote with a payment every month showed 6.9%, "cheaper than three quotes in
+  four". Its rate was 10.6%, and the saving was overstated by about $2,000.
+- **Cause**: with no number of payments, two were taken off, because the survey does that. The note
+  under the result said so, but the verdict above it did not wait for the answer.
+- **Fix**: blank means every month, the other reading is given beside it, and a rate lower than quotes
+  go is sent back to be checked.
+- **Lesson**: when a missing figure can move the answer either way, take the reading that does not
+  favour the deal, say what the other one gives, and hold the praise until it is known.
+- Covered by: `a quote with no number of payments is read as one every month` and `a rate that quotes
+  do not reach is to be checked, not called cheap` in `tests/quote.test.mjs`.

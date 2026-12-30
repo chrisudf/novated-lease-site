@@ -129,16 +129,25 @@ may be missed. Figures near a boundary are approximate.
 ## The rate in a quote
 
 Quotes state the rate in different ways or leave it out, so the calculator finds it from the
-payment and the residual. It uses the survey's definition: nothing to pay for two months, then
-payments at the start of each month. The amount financed is the visitor's price less GST, plus the
-set-up fee, so extras in the finance show up as a higher rate. If a lease has no such break, the
-real rate is a little higher than shown: 9.97% for a quote that implies 9.7% under the two-month deferral assumption.
+payment and the residual. The amount financed is the visitor's price less GST, plus the set-up fee,
+so extras in the finance show up as a higher rate.
+
+The number of rentals is optional. Blank means not known, and is read as one every month for the
+whole term. The survey assumes two months off, and the quick estimate still does, but on a quote that
+has none it takes points off the rate and makes it look cheap. With the box blank, the page also
+gives the rate with two months off. Links and plans saved without a number are read the new way too.
+
+Three rates are shown: without brokerage, with it, and with the yearly fee as well. The headline,
+the median and the saving use the one with brokerage, because the survey counts it as a cost. A
+printed amount financed has brokerage in it, so the brokerage is taken off first. If an amount is
+given and the brokerage box is blank, the page says that the rate may leave it out, and does not
+call it cheap. A rate under `LOW_RATE` (one of the 833 quotes is) gets a list of what to check instead.
 
 Some quotes list a monthly rental and others a budget spread over all pay periods. Choose the
 unit explicitly. Changing the employee's pay frequency does not change the quotation. Changing
-the unit clears the amount. The rental count determines the initial deferral (0–6 months).
+the unit clears the amount. The rental count, when given, sets the initial deferral (0–6 months).
 Old links without a unit retain their original interpretation. The optional quoted principal
-includes financed fees. Its difference from the estimate appears separately in the breakdown.
+includes financed fees and brokerage. Its difference, after brokerage, from the estimate appears separately in the breakdown.
 Only quotes with no upfront deposit are supported. Set payment timing to advance or arrears.
 
 ## Dated projection and comparison

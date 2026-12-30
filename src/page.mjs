@@ -74,7 +74,7 @@ function form(t) {
     </div>`;
     const text = name === 'rate' ? fill(t.ui.rateHint, { term: count(t.years, i.years), n: sample.count })
       : name === 'energy' ? energyHint(t)[i.carType] : c[name].hint && fill(c[name].hint, { ...LIMITS, per: t.per[i.payPeriods] });
-    return `<div class="amount" id="${name}-row">${heading}<span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}"${name === 'loanRate' ? ' form="form"' : ''} type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}" ${described(name, text)} data-range="${fill(['quoteCount', 'children'].includes(name) ? c.rangeWhole : c.range, { min: show(min), max: show(max) })}">${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${name === 'rate' ? '' : hint(name, text)}<small class="error" id="${name}-error" role="alert"></small></div>`;
+    return `<div class="amount" id="${name}-row">${heading}<span class="box">${unit ? '' : '<i>$</i>'}<input id="${name}" name="${name}"${name === 'loanRate' ? ' form="form"' : ''} type="text" inputmode="decimal" autocomplete="off" value="${show(i[name])}"${c[name].empty ? ` placeholder="${fill(c[name].empty, { n: i.years * 12 })}"` : ''} ${described(name, text)} data-range="${fill(['quoteCount', 'children'].includes(name) ? c.rangeWhole : c.range, { min: show(min), max: show(max) })}">${unit ? `<i>${unit}</i>` : ''}</span>${slider ? `<input type="range" data-for="${name}" min="${slider[0]}" max="${slider[1]}" step="${slider[2]}" value="${i[name]}" aria-label="${label}">` : ''}${name === 'rate' ? '' : hint(name, text)}<small class="error" id="${name}-error" role="alert"></small></div>`;
   };
   const select = (name) => `<div class="amount wide" id="${name}-row"><label for="${name}">${c[name].label}</label><select name="${name}" id="${name}">${CHOICES[name].map((v) => `<option value="${v}"${i[name] === v ? ' selected' : ''}>${c[name][v]}</option>`).join('')}</select></div>`;
   const tick = (name) => `<label class="tick"><input type="checkbox" id="${name}" name="${name}"${i[name] ? ' checked' : ''}><span>${c[name].label}</span></label>`;
@@ -98,7 +98,7 @@ ${choice('years')}
 <div class="quoted" id="quote-fields" hidden>
   <p class="rated" id="r-rated"></p>
   ${select('quoteUnit')}${amount('quotePayment')}${amount('quoteCount')}${amount('quoteResidual')}
-  ${amount('quotePrincipal')}${select('timing')}
+  ${amount('quotePrincipal')}${amount('brokerage')}${select('timing')}
   <div id="quote-fees"></div><small>${c.quoteMore}</small>
 </div>
 <div id="threshold-costs"></div>
@@ -496,7 +496,7 @@ ${SYMBOLS}
 </section>
 </main>
 <footer class="band night"><p>${footer.text}</p><p><a href="#top">${footer.top}</a></p></footer>
-<script type="application/json" id="text">${JSON.stringify({ median: calc.median, ui: t.ui, per: t.per, years: t.years, out: t.out, energyHint: energyHint(t), paymentHint: calc.quotePayment.hint, done: ask.done }).replace(/</g, '\\u003c')}</script>
+<script type="application/json" id="text">${JSON.stringify({ median: calc.median, ui: t.ui, per: t.per, years: t.years, out: t.out, energyHint: energyHint(t), paymentHint: calc.quotePayment.hint, countEmpty: calc.quoteCount.empty, done: ask.done }).replace(/</g, '\\u003c')}</script>
 <script type="module" src="${root}app.mjs"></script>
 </body>
 </html>

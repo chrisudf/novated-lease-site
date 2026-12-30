@@ -222,6 +222,14 @@ details[open] > summary::before { transform: rotate(45deg); }
 .foot small { font-size: 12px; }
 .quoted { display: grid; gap: 22px; padding: 20px; margin-top: -10px; background: #fff; border-radius: 12px; }
 .rated { font-weight: 800; line-height: 1.35; }
+.rates { margin: 12px 0 0; font-size: 15px; }
+.rates div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 7px 0; border: 0; border-bottom: 1px solid #d3e0ed; }
+.rates dt, .rates dd { margin: 0; font-weight: 500; }
+.rates dd { flex: none; max-width: 50%; text-align: right; }
+.rates .main > * { font-weight: 800; }
+.rates .none dd { color: var(--soft); }
+.doubt { font-weight: 600; color: var(--red-text); }
+.box input::placeholder { color: var(--soft); font-size: 14.5px; opacity: 1; }
 .rated .bad { display: block; font-weight: 600; font-size: 14.5px; line-height: 1.4; color: var(--red-text); }
 #r-assumed { font-weight: 400; margin-top: 2px; }
 button { font: inherit; font-weight: 600; color: inherit; background: none; border: 2px solid var(--ink); border-radius: 10px; min-height: 46px; padding: 3px 18px 0; cursor: pointer; }

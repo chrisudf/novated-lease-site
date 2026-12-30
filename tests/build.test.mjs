@@ -221,7 +221,7 @@ test('a link can only set known fields, to values the form would take', () => {
 });
 
 test('the rate in a quote is placed among the others', () => {
-  const quote = (quotePayment, t) => results(compute({ hasQuote: true, quotePayment }), t).quote;
+  const quote = (quotePayment, t) => results(compute({ hasQuote: true, quotePayment, quoteUnit: '26', quoteCount: 58 }), t).quote;
   for (const t of [en, zh]) {
     assert.ok(quote(446.35, t).includes(t.out.quote.title.replace('{rate}', '9.7')));
     for (const [payment, key] of [[425, 'cheap'], [440, 'less'], [444.85, 'same'], [446.35, 'more'], [455, 'more'], [480, 'dear']]) {
@@ -231,7 +231,7 @@ test('the rate in a quote is placed among the others', () => {
 });
 
 test('the rate in a quote is also said where the quote was typed', () => {
-  const rated = (input, t) => results(compute({ hasQuote: true, ...input }), t).rated;
+  const rated = (input, t) => results(compute({ hasQuote: true, quoteUnit: '26', quoteCount: 58, ...input }), t).rated;
   for (const t of [en, zh]) {
     assert.equal(results(compute({}), t).rated, '');
     // The box is there before the rate is, so that the fields under it do not jump.
@@ -344,10 +344,10 @@ test('the results read properly for every kind of visitor', () => {
     salary: [20000, 45000, 100000, 180000, 1000000],
     years: [1, 3, 5],
     signing: ['now', '2027', '2029'],
-    you: [{}, { hasQuote: true }, { hasQuote: true, quotePayment: 446 }, { hasQuote: true, quoteResidual: 100000 }, { hasQuote: true, quotePayment: 1300, quoteCount: 35 }, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
+    you: [{}, { hasQuote: true }, { hasQuote: true, quotePayment: 446 }, { hasQuote: true, quoteResidual: 100000 }, { hasQuote: true, quotePayment: 1300, quoteCount: 35 }, { hasQuote: true, quoteUnit: 'rental', quotePayment: 1100, quotePrincipal: 60000, brokerage: 2000 }, { help: true, hospitalCover: false, superOnReduced: true, gstPassedOn: false, payPeriods: 52 }, { payPeriods: 12, km: 0, energy: 0, rego: 0, insurance: 0, service: 0, adminFee: 0, setupFee: 0, loanRate: 0 }],
   };
   const all = Object.entries(choices).reduce((rows, [k, values]) => rows.flatMap((row) => values.map((v) => (k === 'you' ? { ...row, ...v } : { ...row, [k]: v }))), [{}]);
-  assert.equal(all.length, 4725);
+  assert.equal(all.length, 5400);
   for (const input of all) {
     const r = compute(input);
     for (const t of [en, zh]) {

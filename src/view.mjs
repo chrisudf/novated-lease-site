@@ -1,7 +1,7 @@
 // Turns a calculation into HTML. build.mjs uses it for the example, app.mjs for the visitor's numbers.
 import { market, atRate, ceiling, offsetSeries } from './decisions.mjs';
 import { ownership, budget, cashBreakEven, compute, policyChecks, project, payLines, roundTogether, terms } from './calc.mjs';
-import { CAR_LIMIT, CCS_STEP, DIV293, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, TERM_QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS } from './rules.mjs';
+import { CAR_LIMIT, CCS_STEP, DIV293, EV_BILL, LCT_FUEL_EFFICIENT, MEDICARE, PARENTAL_PAY, QUOTES, TERM_QUOTES, RESIDUAL, SUPER_BASE, TAX_BRACKETS, LOW_RATE } from './rules.mjs';
 
 export function money(n) {
   const r = Math.round(n);
@@ -35,6 +35,7 @@ export const LIMITS = {
   low: QUOTES.low,
   middle: QUOTES.middle,
   high: QUOTES.high,
+  lowRate: LOW_RATE,
 };
 
 // Rows of label, bar and amount, all drawn from the same zero line. Pass `full` when the bars
@@ -130,6 +131,27 @@ function medians(r, t, sample) {
     : `<a href="#market">${all}</a>`;
 }
 
+// What to settle before the rate means anything: it is lower than quotes go, or brokerage may be
+// missing from it.
+function doubts(r, t) {
+  const o = t.out.quote;
+  const text = [r.flags.lowRate && fill(o.tooLow, LIMITS), r.flags.brokerageUnknown && o.noBrokerage].filter(Boolean);
+  return text.map((x) => `<p class="doubt">${x}</p>`).join('');
+}
+
+// The same quote before brokerage, with it, and with the yearly fee as well.
+function threeRates(r, t) {
+  const o = t.out.quote.rates;
+  const { base, withFees } = r.quote;
+  const pct = (x) => `${x.toFixed(2)}%`;
+  const rows = [
+    [o.base, base === null ? r.input.brokerage === undefined ? o.ask : o.baseOdd : pct(base), base === null ? 'none' : ''],
+    [r.flags.brokerageUnknown ? o.unsure : o.all, pct(r.quote.rate), 'main'],
+    withFees !== null && [fill(o.fees, { fee: money(r.input.adminFee) }), pct(withFees)],
+  ].filter(Boolean);
+  return `<dl class="rates">${rows.map(([name, value, cls]) => `<div${cls ? ` class="${cls}"` : ''}><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+}
+
 // The rate behind the visitor's own quote, and where it sits among the quotes in the survey.
 function quote(r, t, per) {
   const o = t.out.quote;
@@ -141,14 +163,20 @@ function quote(r, t, per) {
   const rate = +r.input.rate.toFixed(2);
   const sample = TERM_QUOTES[r.input.years];
   const values = { ...LIMITS, ...sample, quotes: sample.count, term: count(t.years, r.input.years), rate, extra: money(Math.abs(r.quote.extra)) };
+  // A low rate in doubt is not called cheap. One above the median is dear either way.
+  const doubtful = r.flags.lowRate || (r.flags.brokerageUnknown && rate <= sample.middle);
+  const months = r.input.years * 12;
+  const timing = r.input.quoteCount !== undefined ? fill(o.noteCount, { n: r.input.quoteCount })
+    : fill(o.note, { n: months }) + (r.quote.deferred === null ? '' : `</p><p class="note">${fill(o.noteDeferred, { rate: +r.quote.deferred.toFixed(2) })}`);
   const verdict = rate < sample.low ? o.cheap : rate > sample.high ? o.dear
     : rate < sample.middle ? o.less : rate > sample.middle ? o.more : o.same;
   // The scale runs from 5% to 15%, which takes in nearly all of the survey.
   const at = (x) => Math.min(100, Math.max(0, (x - 5) * 10)).toFixed(1);
   const label = (x) => `<span style="left:${at(x)}%">${x}%</span>`;
   return `<h4>${fill(o.title, values)}</h4>
+${threeRates(r, t)}
 <div class="scale" aria-hidden="true"><i style="left:${at(sample.low)}%;width:${(at(sample.high) - at(sample.low)).toFixed(1)}%"></i><b style="left:${at(sample.middle)}%"></b><em style="left:${at(rate)}%"></em>${[sample.low, sample.middle, sample.high].map(label).join('')}</div>
-<p>${fill(verdict, values)}</p><p class="note">${fill(o.scale, values)}</p><p class="note">${r.input.quoteCount === undefined ? o.note : fill(o.noteCount, { n: r.input.quoteCount })}</p>`;
+${doubtful ? '' : `<p>${fill(verdict, values)}</p>`}${doubts(r, t)}<p class="note">${fill(o.scale, values)}</p><p class="note">${timing}</p>`;
 }
 
 // Show the rate beside the quote inputs as well. On a phone
@@ -164,7 +192,9 @@ function rated(r, t, per) {
   if (r.flags.quoteOdd) return bad(o.odd);
   if (r.flags.highResidual) return bad(t.out.notices.highResidual);
   if (r.flags.lowResidual) return bad(t.out.notices.lowResidual);
-  return r.quote ? fill(o.title, { rate: +r.input.rate.toFixed(2) }) : unrated(t);
+  if (!r.quote) return unrated(t);
+  const title = fill(o.title, { rate: +r.input.rate.toFixed(2) });
+  return r.flags.lowRate ? `${title}${bad(o.tooLow)}` : title;
 }
 
 function notices(r, t) {
@@ -176,6 +206,7 @@ function notices(r, t) {
     due: money(r.taxTime.total), fbt: money(r.fbt), div293: money(r.div293.change),
   };
   const alerts = [
+    r.flags.lowRate && ['bad', t.out.quote.tooLow],
     r.adjustment && ['', t.ui.adjusted],
     r.flags.lowResidual && ['bad', n.lowResidual],
     r.flags.highResidual && ['bad', n.highResidual],
@@ -223,7 +254,8 @@ function parts(r, t) {
   const rows = Object.entries(roundTogether(breakdown, total)).filter(([, v]) => v)
     .map(([k, value]) => ({ label: labels[k], value, text: signed(value) }));
   const title = Math.round(total) >= 0 ? p.ahead : p.behind;
-  return [fill(title, { amount: money(Math.abs(total)) }), `${bars(rows)}<p class="note">${cash ? t.ui.cashNote : fill(p.note, { loanRate: r.input.loanRate })}</p>`];
+  const paid = r.brokerage ? `<p class="note">${fill(t.out.quote.inInterest, { sum: money(r.brokerage) })}</p>` : '';
+  return [fill(title, { amount: money(Math.abs(total)) }), `${bars(rows)}${paid}<p class="note">${cash ? t.ui.cashNote : fill(p.note, { loanRate: r.input.loanRate })}</p>`];
 }
 
 // What the lease takes over the whole term. Study loan repayments move with taxable pay as well, but
@@ -315,8 +347,9 @@ function workings(r, t) {
   const o = t.out.workings;
   const lines = [
     ['price', money(r.input.price)], ['gst', money(-r.gstCredit)], ['setup', money(r.input.setupFee)],
-    ...(r.adjustment || r.input.extras || r.upfrontInsurance ? [['adjustment', money(r.adjustment + r.input.extras + r.upfrontInsurance)]] : []), ['financed', money(r.financed), 'sum'],
-    ['payment', money(r.payment)], ['interest', money(r.leaseInterest)], ['residual', money(r.residual)],
+    ...(r.adjustment || r.input.extras || r.upfrontInsurance ? [['adjustment', money(r.adjustment + r.input.extras + r.upfrontInsurance)]] : []),
+    ...(r.brokerage ? [['brokerage', money(r.brokerage)]] : []), ['financed', money(r.financed + r.brokerage), 'sum'],
+    ['payment', money(r.payment)], ['interest', money(r.leaseInterest - r.brokerage)], ['residual', money(r.residual)],
   ].map(([k, v, cls]) => `<tr class="${cls ?? ''}"><th scope="row">${o[k]}</th><td>${v}</td></tr>`).join('');
   return [o.title, `<table class="plain"><tbody>${lines}<tr><th scope="row">${o.fbt}</th><td>${percent(r.fbtRule.rate)}%</td></tr></tbody></table><p class="note">${fill(o.rules[r.fbtRule.rule], LIMITS)}</p>`];
 }
@@ -390,7 +423,7 @@ function benchmark(r, t, sample) {
       <b style="left:${at(middle)}%"></b><em style="left:${at(rate)}%"></em></div>
     <div class="facts"><span>${d.marketRange}<strong>${low}–${high}%</strong></span>
     <span>${d.median}<strong>${middle}%</strong></span><span>${d.me}<strong>${rate}%</strong></span></div>
-    <div class="sample-note"><b>${fill(d.rank, { n: below, pct: rank })}</b><small>${d.source}</small></div>`;
+    <div class="sample-note"><b>${fill(d.rank, { n: below, pct: rank })}</b><small>${d.source}</small></div>${r.quote ? doubts(r, t) : ''}`;
 }
 
 function negotiation(r, t, sample, thresholds) {
