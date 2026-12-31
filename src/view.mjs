@@ -124,11 +124,13 @@ function projection(r, t) {
 
 // The two medians beside the rate. The first fills the box unless the visitor types a rate. The
 // second takes only the quotes for cars at a similar price, and is left out when there are too few.
+// Under them is what the rates count, or what a typed one should.
 function medians(r, t, sample) {
-  const { years } = r.input;
+  const { years, rateMode } = r.input;
   const all = fill(t.ui.lite.termMedian, { years, rate: TERM_QUOTES[years].middle });
-  return sample.width ? `<span>${all}</span><a href="#market">${fill(t.ui.lite.median, { rate: sample.middle })}</a>`
-    : `<a href="#market">${all}</a>`;
+  const basis = `<small>${rateMode === 'manual' ? t.ui.lite.typedBasis : t.ui.lite.medianBasis}</small>`;
+  return (sample.width ? `<span>${all}</span><a href="#market">${fill(t.ui.lite.median, { rate: sample.middle })}</a>`
+    : `<a href="#market">${all}</a>`) + basis;
 }
 
 // What to settle before the rate means anything: it is lower than quotes go, or brokerage may be

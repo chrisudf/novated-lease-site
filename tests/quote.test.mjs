@@ -112,3 +112,13 @@ test('the new field is in the form, and a link carries it', async () => {
   }
   assert.match(await readFile(new URL('../src/app.mjs', import.meta.url), 'utf8'), /\$\('quoteCount'\)\.placeholder/);
 });
+
+test('wherever a median is given, the page says that brokerage is in it', () => {
+  for (const [t, word, page] of [[en, /brokerage/, 'index.html'], [zh, /佣金/, 'zh/index.html']]) {
+    const { lite, d } = t.ui;
+    for (const text of [lite.medianBasis, lite.typedBasis, lite.rateCaution, d.source, d.targetHint, t.out.quote.scale]) assert.match(text, word);
+    for (const part of ['nearby', 'bench']) assert.match(show({}, t)[part], word);
+    assert.match(show(two, t).quote, word);
+    assert.ok(pages[page].includes(lite.medianBasis));
+  }
+});

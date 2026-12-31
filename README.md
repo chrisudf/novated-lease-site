@@ -77,7 +77,8 @@ Checked against:
 
 Quick estimates use the median for each term from the [December 2026 quote survey](https://novatedlease.guide/costs-and-savings/novated-lease-interest-rates-reddit-quotes/).
 The five medians are 10.2%, 9.6%, 10.1%, 9.5% and 9.6%. Each term has its own sample size and
-quartiles. These are historical observations. The calculator does not assume a longer lease
+quartiles. They count brokerage as a cost, but not the set-up or yearly fee, and the page says so
+beside every median. These are historical observations. The calculator does not assume a longer lease
 guarantees a lower rate. Typing a rate, using a quartile button or opening an older link with
 an explicit rate keeps that rate fixed across terms. Select Auto or the median to follow terms again.
 A valid quote supplies its own implied rate. Other term estimates then hold that rate fixed.

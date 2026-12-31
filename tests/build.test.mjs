@@ -497,11 +497,12 @@ test('the rate card says what each median is, and leaves out the second when few
     const near = (input) => results(compute(input), t).nearby;
     const all = (years, rate) => fill(t.ui.lite.termMedian, { years, rate });
     const close = (rate) => fill(t.ui.lite.median, { rate });
-    assert.equal(near({}), `<span>${all(5, 9.6)}</span><a href="#market">${close(9.3)}</a>`);
-    assert.equal(near({ years: 3 }), `<span>${all(3, 10.1)}</span><a href="#market">${close(10.9)}</a>`);
+    const basis = `<small>${t.ui.lite.medianBasis}</small>`;
+    assert.equal(near({}), `<span>${all(5, 9.6)}</span><a href="#market">${close(9.3)}</a>${basis}`);
+    assert.equal(near({ years: 3 }), `<span>${all(3, 10.1)}</span><a href="#market">${close(10.9)}</a>${basis}`);
     // The two stay as they are when the visitor types a rate.
-    assert.equal(near({ rate: 7, rateMode: 'manual' }), near({}));
-    assert.equal(near({ price: 150000 }), `<a href="#market">${all(5, 9.6)}</a>`);
+    assert.equal(near({ rate: 7, rateMode: 'manual' }), near({}).replace(t.ui.lite.medianBasis, t.ui.lite.typedBasis));
+    assert.equal(near({ price: 150000 }), `<a href="#market">${all(5, 9.6)}</a>${basis}`);
   }
 });
 
