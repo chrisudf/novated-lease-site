@@ -1,6 +1,6 @@
 import {
   CHILD_INCREMENT, FIRST_BAND_CUT, TAX_BRACKETS, LITO, MEDICARE, HELP, SURCHARGE, CAR_LIMIT, LCT_FUEL_EFFICIENT, RESIDUAL,
-  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, MOST_DEFERRED, DEFAULTS, DIV293, LIKELY_RATES, TERM_QUOTES, RUNNING,
+  FBT, EV_BILL, SUPER_RATE, SUPER_BASE, CCS_STEP, GST, COMPANY_TAX, DEFERRED_MONTHS, MOST_DEFERRED, DEFAULTS, DIV293, LIKELY_RATES, LOW_RATE, TERM_QUOTES, RUNNING,
 } from './rules.mjs';
 import { RANGES } from './fields.mjs';
 
@@ -154,13 +154,19 @@ export function compute(input, { scenarioRate } = {}) {
   const cover = i.insurance - (credit ? i.insuranceGST ?? i.insurance / 11 : 0);
   const upfrontInsurance = i.firstIns ? cover : 0;
   const estimated = cost + i.setupFee + i.extras + upfrontInsurance;
-  const financed = i.hasQuote ? i.quotePrincipal ?? estimated : estimated;
+  // A quote's amount financed has the brokerage in it, and none of that goes on the car. It is taken
+  // out here, so that the rate counts it as a cost, as the survey does. Without a quoted amount the
+  // estimate never had it in.
+  const brokerage = i.hasQuote ? i.brokerage ?? 0 : 0;
+  const financed = i.hasQuote && i.quotePrincipal !== undefined ? i.quotePrincipal - brokerage : estimated;
   const adjustment = financed - estimated;
   const lag = Number(i.hasQuote && i.timing === 'arrears');
   // Count sets timing, independently of the amount unit.
   const counted = i.hasQuote && i.quoteCount !== undefined;
   const countOdd = counted && (i.quoteCount > months || months - i.quoteCount > MOST_DEFERRED);
-  const deferred = counted && !countOdd ? months - i.quoteCount : DEFERRED_MONTHS;
+  // The estimate follows the survey. A quote with no count is read as a payment in every month:
+  // taking two off it would make a quote look cheaper than it is.
+  const deferred = !i.hasQuote ? DEFERRED_MONTHS : counted && !countOdd ? months - i.quoteCount : 0;
   const payments = months - deferred;
   // A quote brings its own residual and payment, and the rate follows from them. The amount taken
   // from each pay runs over the whole lease, the payments behind it only start after the deferral.
@@ -171,13 +177,26 @@ export function compute(input, { scenarioRate } = {}) {
   const residual = i.hasQuote && !residualOdd ? exGst(i.quoteResidual) : smallest;
   const typed = i.hasQuote && !residualOdd && !countOdd && i.quotePayment !== undefined;
   // A quote may be rounded to the dollar, which moves each pay by up to 50 cents.
-  const perMonth = i.quoteUnit === 'rental' ? 1 : (Number(i.quoteUnit) * i.years) / payments;
+  const perPayment = (n) => (i.quoteUnit === 'rental' ? 1 : (Number(i.quoteUnit) * i.years) / n);
+  const perMonth = perPayment(payments);
   const quotedRate = typeof scenarioRate === 'number' ? scenarioRate : typed ? impliedRate(financed, residual, months, i.quotePayment * perMonth, 0.5 * perMonth, deferred, lag) : NaN;
   const quoted = typed && !Number.isNaN(quotedRate);
   if (quoted) i.rate = quotedRate;
   if (typeof scenarioRate === 'number') i.rate = scenarioRate;
   const payment = leasePayment(financed, residual, months, i.rate, deferred, lag);
   const rentals = payment * payments;
+  // The same quote seen three more ways: on everything borrowed, which is the rate a provider names,
+  // with the yearly fee counted as well, and as it would be with the survey's two months off.
+  // Each is null when it is not known or when no rate fits.
+  const rateOf = (principal, pay, off = deferred) => {
+    const rate = impliedRate(principal, residual, months, pay, 0.5 * perPayment(months - off), off, lag);
+    return Number.isNaN(rate) ? null : rate;
+  };
+  const others = quoted && scenarioRate === undefined ? {
+    base: i.brokerage === undefined ? null : rateOf(financed + brokerage, payment),
+    withFees: rateOf(financed, payment + (i.adminFee * i.years) / payments),
+    deferred: counted ? null : rateOf(financed, i.quotePayment * perPayment(months - DEFERRED_MONTHS), DEFERRED_MONTHS),
+  } : {};
   const gstKept = i.gstPassedOn ? 0 : rentals * GST;
 
   // Registration includes CTP. Both are paid for year one in the drive-away price.
@@ -299,7 +318,7 @@ export function compute(input, { scenarioRate } = {}) {
   return {
     input: i, novatedYearly, rateDifference, loanCharges, loanInstalment, actual, energy, chargeGap, upfrontInsurance,
     superCost: i.superOnReduced ? yearlyValue(i, superLost) : 0,
-    baseValue, gstCredit, adjustment, financed, residual, residualWithGst, payment, rentals, leaseInterest,
+    baseValue, gstCredit, adjustment, financed, residual, residualWithGst, payment, rentals, leaseInterest, brokerage,
     runningRetail, runningPackaged, packageCost, bills,
     fbtRule, preTax, postTax, fbt, taxable, reportable,
     taxSaved,
@@ -313,8 +332,8 @@ export function compute(input, { scenarioRate } = {}) {
     superLost,
     div293: { before: div293Before, after: div293After, change: div293After - div293Before },
     // Difference from the median quote for the same term.
-    quote: quoted ? { rate: quotedRate, extra: rateDifference } : null,
-    luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed, residual, months) : 0,
+    quote: quoted ? { rate: quotedRate, extra: rateDifference, ...others } : null,
+    luxuryAdjustment: baseValue > CAR_LIMIT ? luxuryAdjustment(financed + brokerage, residual, months) : 0,
     incomeTest: { change: reportable - preTax, ccsPoints: (reportable - preTax) / CCS_STEP, after: incomeAfter, step },
     luxuryGap,
     leaving: {
@@ -327,7 +346,8 @@ export function compute(input, { scenarioRate } = {}) {
         return {
           year: k + 1,
           full: (payment * (months - Math.max(elapsed, deferred)) + residual) * (1 + GST),
-          least: leaseBalance(payment, residual, months, i.rate, elapsed, deferred, lag) * (1 + GST),
+          // Brokerage has been spent, so a payout is worked out on everything borrowed.
+          least: leaseBalance(payment, residual, months, others.base ?? i.rate, elapsed, deferred, lag) * (1 + GST),
         };
       }),
     },
@@ -336,6 +356,9 @@ export function compute(input, { scenarioRate } = {}) {
       residualOdd,
       countOdd,
       quoteOdd: typed && !quoted,
+      lowRate: quoted && i.rate < LOW_RATE,
+      // The amount financed may have brokerage in it that the rate then misses.
+      brokerageUnknown: quoted && i.quotePrincipal !== undefined && i.brokerage === undefined,
       // A residual of the visitor's own, and one below the smallest allowed. The second leaves some
       // room, because the price here may be a little different from the one on the quote.
       ownResidual: Math.abs(residual - smallest) >= 1,

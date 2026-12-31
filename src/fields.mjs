@@ -25,6 +25,7 @@ export const RANGES = {
   price: [5000, 400000],
   salary: [20000, 1000000],
   quotePrincipal: [100, 500000],
+  brokerage: [0, 20000],
   quotePayment: [10, 50000],
   quoteCount: [6, 60],
   quoteResidual: [100, 400000],

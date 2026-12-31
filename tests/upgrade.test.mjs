@@ -8,16 +8,16 @@ import en from '../src/text/en.mjs';
 import zh from '../src/text/zh.mjs';
 
 const close = (a, b, tolerance = 0.001) => assert.ok(Math.abs(a - b) < tolerance, `${a} vs ${b}`);
-const monthly = { hasQuote: true, quoteUnit: 'rental', quotePayment: 800 };
+const monthly = { hasQuote: true, quoteUnit: 'rental', quotePayment: 800, quoteCount: 58 };
 
-test('explicit quote units never follow pay frequency or the count field', () => {
+test('explicit quote units never follow pay frequency, and a blank count means every month', () => {
   for (const payPeriods of [52, 26, 12]) {
-    for (const quoteCount of [undefined, 58]) {
+    for (const [quoteCount, n, rental, budget] of [[undefined, 60, 4.544588, 32.770907], [58, 58, 3.58049, 31.23189]]) {
       const r = compute({ ...monthly, payPeriods, quoteCount });
-      close(r.input.rate, 3.58049);
-      close(r.rentals, 800 * 58);
+      close(r.input.rate, rental);
+      close(r.rentals, 800 * n);
       const budgetQuote = compute({ ...monthly, payPeriods, quoteCount, quoteUnit: '26' });
-      close(budgetQuote.input.rate, 31.23189);
+      close(budgetQuote.input.rate, budget);
       close(budgetQuote.rentals, 800 * 26 * 5);
     }
   }
@@ -26,7 +26,7 @@ test('explicit quote units never follow pay frequency or the count field', () =>
 
 test('legacy links and unit-aware links preserve different quote conventions', () => {
   const link = '#calculator?hasQuote=true&quotePayment=800';
-  close(compute(fromLink(link)).input.rate, 31.23189);
+  close(compute(fromLink(link)).input.rate, 32.770907);
   close(compute(fromLink(link + '&quoteCount=58')).input.rate, 3.58049);
   close(compute(fromLink(link + '&quoteCount=58&quoteUnit=26')).input.rate, 31.23189);
 });

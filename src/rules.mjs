@@ -84,6 +84,8 @@ export const COMPANY_TAX = 0.3;
 export const DEFERRED_MONTHS = 2;
 // The longest gap before the first payment that a quote with a number of payments may leave.
 export const MOST_DEFERRED = 6;
+// A quote below this is checked before it is called cheap: one of the 833 in the survey is.
+export const LOW_RATE = 6;
 
 // novatedlease.guide, "What are novated leases really charging?", 16 December 2026: the middle
 // rate of the quotes people posted, and the two rates that half of them sit between.
@@ -136,9 +138,10 @@ export const DEFAULTS = {
   start: '',
   hasQuote: false,
   quotePrincipal: undefined,
+  brokerage: undefined, // blank means not known. 0 means the visitor asked and there is none
   timing: 'advance',
   quotePayment: undefined, // no guess here: it has to come from the visitor's own quote
-  quoteCount: undefined, // only for a quote that lists its monthly payments, such as 35 over three years
+  quoteCount: undefined, // blank means not known, and is read as a payment in every month
   carType: 'ev',
   price: 60000,
   onRoadShare: 0.05,

@@ -62,6 +62,7 @@ test('the estimate, typed back in as a quote, gives the same result', () => {
   for (const input of [{}, { carType: 'petrol', price: 45000, years: 3, payPeriods: 12 }, { price: 90000, years: 1, payPeriods: 52, rate: 12 }]) {
     const estimate = compute(input);
     const quoted = compute({ ...input, rate: undefined, hasQuote: true, quoteResidual: estimate.residualWithGst,
+      quoteUnit: String(estimate.input.payPeriods), quoteCount: estimate.input.years * 12 - 2,
       quotePayment: (estimate.payment * (estimate.input.years * 12 - 2)) / (estimate.input.payPeriods * estimate.input.years) });
     near(quoted.input.rate, estimate.input.rate, 1e-6);
     near(quoted.savedAYear.vsLoan, estimate.savedAYear.vsLoan);
@@ -88,7 +89,7 @@ test('a residual larger than the car is not used', () => {
     assert.equal(r.flags.residualOdd, true);
     assert.equal(r.quote, null);
     near(r.residual, compute({}).residual);
-    near(r.payment, compute({}).payment);
+    near(r.payment, compute({ hasQuote: true }).payment);
   }
 });
 
@@ -100,16 +101,17 @@ test('a payment follows a change in how often the visitor is paid', () => {
   for (const [payPeriods, yearly] of [[12, 967.09 * 12], [52, 967.09 * 12]]) {
     const quotePayment = yearly / payPeriods;
     near(repeatPayment({ quotePayment }, payPeriods), quotePayment);
-    near(compute({ hasQuote: true, quotePayment, payPeriods }).input.rate, 9.7, 0.01);
+    near(compute({ hasQuote: true, quotePayment, payPeriods, quoteUnit: String(payPeriods), quoteCount: 58 }).input.rate, 9.7, 0.01);
   }
   // A cheap monthly quote read as a fortnight comes to 38%, which no real quote does.
   assert.equal(repeatPayment({ quotePayment: 942 }, 12), 942);
   // A dear quote is still a quote. At 26% a fortnight's payment would be a month's at under 2%,
   // which is no likelier, so it is turned.
   const dear = compute({ rate: 26 }).rentals / 130;
-  near(compute({ hasQuote: true, quotePayment: dear }).input.rate, 26, 0.001);
+  const twoOff = { hasQuote: true, quoteCount: 58 };
+  near(compute({ ...twoOff, quoteUnit: '26', quotePayment: dear }).input.rate, 26, 0.001);
   near(repeatPayment({ quotePayment: dear }, 12), (dear * 26) / 12, 0.001);
-  near(compute({ hasQuote: true, payPeriods: 12, quotePayment: repeatPayment({ quotePayment: dear }, 12) }).input.rate, 26, 0.001);
+  near(compute({ ...twoOff, quoteUnit: '12', payPeriods: 12, quotePayment: repeatPayment({ quotePayment: dear }, 12) }).input.rate, 26, 0.001);
   // With a residual that cannot be right the payment has no rate, and it still follows the period.
   near(repeatPayment({ quotePayment: 446.35, quoteResidual: 300000 }, 12), 967.09, 0.01);
 });
@@ -125,15 +127,16 @@ test('a quote that lists its monthly payments is read with that many of them', (
     near(r.payment, quotePayment, 0.01);
     near(repeatPayment({ quotePayment, quoteCount: 35, years: 3 }, payPeriods), quotePayment);
   }
-  // Without the number it is taken for a payment in every month, which reads too high.
+  // Without the number, a payment is read as one of 36, which reads too high here.
   assert.ok(compute({ hasQuote: true, years: 3, payPeriods: 12, quotePayment }).input.rate > 9.5);
-  // 34 payments over three years is the usual two months without one, so both ways agree.
+  // 34 payments over three years is the usual two months without one. So is the same money as a budget.
   const usual = leasePayment(base.financed, base.residual, 36, 9);
   near(compute({ hasQuote: true, years: 3, quotePayment: usual, quoteCount: 34 }).input.rate, 9, 0.001);
-  near(compute({ hasQuote: true, years: 3, payPeriods: 12, quotePayment: (usual * 34) / 36 }).input.rate, 9, 0.001);
+  near(compute({ hasQuote: true, years: 3, payPeriods: 12, quoteUnit: '12', quoteCount: 34, quotePayment: (usual * 34) / 36 }).input.rate, 9, 0.001);
   // A payment in every month is fine too.
   const every = leasePayment(base.financed, base.residual, 36, 9, 0);
   near(compute({ hasQuote: true, years: 3, quotePayment: every, quoteCount: 36 }).input.rate, 9, 0.001);
+  near(compute({ hasQuote: true, years: 3, quoteUnit: 'rental', quotePayment: every }).input.rate, 9, 0.001);
 });
 
 test('a number of payments that does not fit the lease length leaves the estimate as it was', () => {

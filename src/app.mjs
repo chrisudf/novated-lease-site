@@ -66,6 +66,7 @@ function fillForm(typing) {
   }
   $('energy-hint').textContent = t.energyHint[i.carType];
   $('quotePayment-hint').textContent = fill(t.paymentHint, { per: t.per[i.quoteUnit === 'rental' ? 12 : i.quoteUnit] });
+  $('quoteCount').placeholder = fill(t.countEmpty, { n: i.years * 12 });
   $('electric-settings').hidden = i.carType !== 'ev';
   $('tariffs').hidden = i.charging !== 'mix';
   $('actualEnergy-row').hidden = i.charging !== 'actual';
